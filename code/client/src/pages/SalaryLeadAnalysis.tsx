@@ -61,6 +61,12 @@ const INPUTS = [
   { title: "Ce qui vous distingue", text: "Encadrement, compétences rares, grands groupes, international : de quoi viser le haut de la fourchette." },
 ];
 
+const SOURCES = [
+  { title: "Les baromètres des cabinets de recrutement", text: "Les études de rémunération 2026 de Hays, Michael Page et Page Personnel, métier par métier." },
+  { title: "Les grilles conventionnelles", text: "Les minima de la convention collective de la Métallurgie 2026 et le SMIC 2026 fixent le plancher." },
+  { title: "Votre parcours", text: "Votre CV, ou ce que votre profil LinkedIn affiche publiquement. Nous ne gardons pas votre CV." },
+];
+
 function readError(): string {
   try { return sessionStorage.getItem(SALARY_LEAD_ERROR_KEY) || ""; } catch { return ""; }
 }
@@ -248,6 +254,7 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
         .sla-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px;max-width:900px}
         .sla-inputs b{display:block;font-size:17px;color:var(--deep);margin-bottom:6px}
         .sla-inputs p{margin:0;font-size:15px;line-height:1.55;color:#5d6f60}
+        .sla-sources-intro{margin:-12px 0 26px;font-size:16px;line-height:1.55;color:#5d6f60;max-width:720px}
         .sla-faq{display:grid;gap:0;max-width:820px;border-top:1px solid #dbe3d5}
         .sla-faq article{padding:20px 0;border-bottom:1px solid #dbe3d5}
         .sla-faq h3{margin:0 0 8px;font-size:17px}
@@ -262,7 +269,7 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
       <MarketingPageHero
         maxWidth={1120}
         dense
-        title="Quel salaire pouvez-vous demander ?"
+        title="Quel salaire valez-vous sur le marché de l'emploi ?"
         titleTestId="title-salary-estimate"
         subtitle="Déposez votre CV ou votre profil LinkedIn : en moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et sur quoi négocier."
       />
@@ -409,6 +416,14 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
           <h2 id="sla-inputs-title">Sur quels critères nous nous basons</h2>
           <div className="sla-inputs">
             {INPUTS.map((input) => <div key={input.title}><b>{input.title}</b><p>{input.text}</p></div>)}
+          </div>
+        </section>
+
+        <section className="sla-section" aria-labelledby="sla-sources-title">
+          <h2 id="sla-sources-title">D'où viennent nos chiffres</h2>
+          <p className="sla-sources-intro">Nous croisons uniquement des données publiques. L'IA lit votre parcours mais ne fixe aucun montant.</p>
+          <div className="sla-inputs">
+            {SOURCES.map((source) => <div key={source.title}><b>{source.title}</b><p>{source.text}</p></div>)}
           </div>
         </section>
 

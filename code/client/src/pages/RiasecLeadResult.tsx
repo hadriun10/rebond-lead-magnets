@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ArrowRight, Check, Lock, RotateCcw } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
+import { MasterclassPromo } from "@/components/MasterclassPromo";
+import { LEAD_LOCKED_CSS, LeadLocked } from "@/components/LeadLocked";
 import type { ReactNode } from "react";
 import heroBg from "@assets/hero-bg-banner-1774607937452.jpg";
 import SEO from "@/components/SEO";
@@ -35,50 +37,12 @@ const CONSISTENCY: Record<1 | 2 | 3, { title: string; text: (a: string, b: strin
   3: { title: "Deux moteurs opposés", text: (a, b, example) => `Le ${a} et le ${b} sont aux deux bouts de l'hexagone. C'est plus rare : cherchez un poste qui combine les deux${example ? `, par exemple ${example}` : ""}, sinon l'un des deux risque de vous manquer.` },
 };
 
-/** Extrait de l'intro des masterclasses : Valérie face caméra (vertical, sous-titré). */
-const MASTERCLASS_VIDEO = "/public-objects/cms/elarning-intro-2-1791564890485.mp4";
-const MASTERCLASS_POINTS = [
-  "Valérie et des coachs vous livrent les codes du recrutement, tels qu'ils se pratiquent vraiment.",
-  "Des formats courts : chaque masterclass vous fait avancer d'un pas concret.",
-  "Vous les suivez à votre rythme, dans l'ordre de vos questions.",
-];
-
 /** Exemples de métiers qui réunissent deux types opposés (clé : les deux types triés). */
 const OPPOSITE_EXAMPLES: Record<string, string> = {
   "realistic-social": "formateur technique ou ergothérapeute",
   "enterprising-investigative": "consultant ou chef de produit",
   "artistic-conventional": "maquettiste ou documentaliste",
 };
-
-/**
- * Suite d'une section réservée aux membres : contenu flouté, avec au centre une pastille
- * « N … cachés · Débloquer gratuitement ».
- */
-function LockedRest({ label, children, onUnlock, id, list, partial }: {
-  label: string;
-  /** Dans une liste <ul> : l'enveloppe devient un <li> et le contenu flouté une <ul>. */
-  list?: boolean;
-  children: ReactNode;
-  onUnlock: () => void;
-  /** Le contenu gère lui-même son flou (seules certaines parties sont floutées). */
-  partial?: boolean;
-  id?: string;
-}) {
-  const Outer = list ? "li" : "div";
-  const Inner = list ? "ul" : "div";
-  return (
-    <Outer className="rlr-locked" id={id}>
-      <Inner className={partial ? "rlr-locked-partial" : "rlr-locked-content"} aria-hidden="true" ref={(element: HTMLElement | null) => { element?.setAttribute("inert", ""); }}>{children}</Inner>
-      <div className="rlr-lock-stack">
-        <div className="rlr-lock-pill" role="group" aria-label={label}>
-          <Lock size={15} aria-hidden="true" />
-          <span>{label}</span>
-          <button type="button" onClick={onUnlock} data-testid="lead-unlock-linkedin">Débloquer gratuitement</button>
-        </div>
-      </div>
-    </Outer>
-  );
-}
 
 const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
 
@@ -158,7 +122,7 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
     if (!gated || items.length <= keep) return items;
     return [
       ...items.slice(0, keep),
-      <LockedRest
+      <LeadLocked
         key="locked"
         label={label}
         list={list}
@@ -167,7 +131,7 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
         onUnlock={() => startUnlock()}
       >
         {items.slice(keep)}
-      </LockedRest>,
+      </LeadLocked>,
     ];
   };
 
@@ -176,6 +140,7 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
     <div className="rlr-page">
       <SEO title="Votre profil RIASEC | Rebond" noindex languageOverride="fr" omitOgLocaleAlternate />
       <style>{`
+        ${LEAD_LOCKED_CSS}
         .rlr-page{--ink:#123d28;--deep:#082b1b;--green:#2d9326;--muted:#5d6f60;--line:#dbe3d5;--paper:#fbf8f1;background:var(--paper);color:var(--ink);min-height:100dvh;font-family:Figtree,sans-serif}
         .rlr-page *{box-sizing:border-box}
         .rlr-top{background:#0b3a13 center/cover no-repeat;margin-top:-85px;padding:140px 24px 60px;color:#fff}
@@ -206,41 +171,21 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
         .rlr-jobs li>button{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;padding:11px 16px;border:0;border-radius:12px;background:var(--green);color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
         .rlr-main{position:relative}
         .rlr-masked{display:inline-block;filter:blur(7px);user-select:none;pointer-events:none}
-        .rlr-locked{position:relative;grid-column:1/-1;min-height:120px}
-        .rlr-locked-content{display:grid;gap:inherit;filter:blur(7px);opacity:.7;user-select:none;pointer-events:none}
-        .rlr-jobs li.rlr-locked{display:block;background:none;border:0;padding:0;border-radius:0}.rlr-jobs .rlr-locked-partial{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.rlr-jobs .rlr-locked-content{list-style:none;margin:0;padding:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-        .rlr-profiles .rlr-locked-content{gap:18px}.rlr-env .rlr-locked-content{gap:22px}.rlr-bars .rlr-locked-content{gap:12px}
-        .rlr-lock-stack{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 8px;z-index:2}
-        .rlr-lock-pill{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;max-width:100%;background:#fff;border:1px solid #b9d3ad;border-radius:999px;padding:5px 5px 5px 14px;box-shadow:0 10px 24px rgba(8,43,27,.12);color:var(--deep)}
-        .rlr-lock-pill>span{font-size:14px;font-weight:700}
-        .rlr-lock-pill>button{border:0;border-radius:999px;background:var(--green);color:#fff;font:inherit;font-size:14px;font-weight:700;padding:8px 16px;cursor:pointer;transition:background-color .15s}
-        .rlr-lock-pill>button:hover{background:#247a1f}
-        .rlr-promo{margin-top:64px;border-radius:24px;background:#0b3a13 center/cover no-repeat;color:#fff;padding:40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;align-items:center}
-        .rlr-promo h2{margin:0;font-size:30px;line-height:1.2;letter-spacing:-.035em;color:#fff}
-        .rlr-promo h2 span{display:block;color:#b8e388}
-        .rlr-promo ul{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:14px}
-        .rlr-promo li{display:grid;grid-template-columns:26px 1fr;gap:12px;font-size:16px;line-height:1.55;color:#e3eedc}
-        .rlr-promo li svg{width:26px;height:26px;padding:5px;border-radius:50%;background:#2d9326;color:#fff}
-        .rlr-promo-cta{margin-top:28px;display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--deep);text-decoration:none;border-radius:12px;padding:13px 20px;font-size:16px;font-weight:700;transition:background-color .15s}
-        .rlr-promo-cta:hover{background:#e9f4e1}.rlr-promo-cta:focus-visible{outline:3px solid #b8e388;outline-offset:2px}
-        .rlr-promo-video{display:flex;justify-content:center}
-        .rlr-promo-video figure{position:relative;margin:0;width:100%;max-width:300px}
-        .rlr-promo-video figcaption{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:1;white-space:nowrap;background:#fff;color:var(--deep);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.18)}
-        .rlr-promo-video video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:18px;background:#082b1b;box-shadow:0 20px 44px rgba(0,0,0,.35)}
+        .rlr-jobs li.llk-locked{display:block;background:none;border:0;padding:0;border-radius:0}.rlr-jobs .llk-content{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.rlr-jobs .llk-blur{list-style:none;margin:0;padding:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+        .rlr-profiles .llk-blur{gap:18px}.rlr-env .llk-blur{gap:22px}.rlr-bars .llk-blur{gap:12px}
         .rlr-masked-block{filter:blur(6px);opacity:.75;user-select:none}
-        .rlr-profile .rlr-lock-stack{left:220px;padding:0}
-        .rlr-bars .rlr-locked-partial{display:grid;gap:12px}.rlr-bars .rlr-lock-stack{left:162px;padding:0}
-        .rlr-lock-pill button:focus-visible{outline:3px solid #9fc792;outline-offset:2px}
+        .rlr-profile .llk-stack{left:220px;padding:0}
+        .rlr-bars .llk-content{display:grid;gap:12px}.rlr-bars .llk-stack{left:162px;padding:0}
         .rlr-jobs strong .rlr-masked{filter:blur(9px)}
         .rlr-test-tools{margin:28px 0 0;font-size:13px}.rlr-test-tools a{color:#a5432a;text-decoration:underline;text-underline-offset:3px}
         .rlr-jobs a:focus-visible{outline:2px solid var(--deep);outline-offset:2px}
         .rlr-reading{display:grid;gap:0;border-top:1px solid var(--line)}
-        .rlr-reading>div:not(.rlr-locked),.rlr-reading .rlr-locked-content>div{padding:16px 0;border-bottom:1px solid var(--line)}
+        .rlr-reading>div:not(.llk-locked),.rlr-reading .llk-blur>div{padding:16px 0;border-bottom:1px solid var(--line)}
         .rlr-reading strong{display:block;font-size:17px;color:var(--deep)}
         .rlr-reading p{margin:4px 0 0;color:var(--muted);line-height:1.6}
         .rlr-profiles{display:grid;gap:18px}
         .rlr-profile{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
-        .rlr-profile header,.rlr-env>div:not(.rlr-locked),.rlr-env .rlr-locked-content>div{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:start}
+        .rlr-profile header,.rlr-env>div:not(.llk-locked),.rlr-env .llk-blur>div{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:start}
         .rlr-profile header b,.rlr-env b{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--deep);color:#fff;font-size:22px}
         .rlr-env{display:grid;gap:22px}.rlr-env--low b{background:#e4ebdf;color:var(--deep)}.rlr-aside{margin:18px 0 0;font-size:14px;line-height:1.6;color:var(--muted)}
         .rlr-profile header strong,.rlr-env strong{display:block;font-size:17px;color:var(--deep)}
@@ -263,8 +208,8 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
         .rlr-primary{background:var(--green);color:#fff;text-decoration:none;border-radius:12px;padding:12px 18px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
         .rlr-link{color:var(--ink);text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px;font-size:15px}
         .rlr-note{margin-top:24px;font-size:12px;line-height:1.6;color:#7b8c7e}
-        @media(max-width:800px){.rlr-promo{grid-template-columns:1fr;padding:28px 22px}.rlr-promo h2{font-size:25px}.rlr-promo-video figure{max-width:260px}.rlr-profile .rlr-lock-stack,.rlr-bars .rlr-lock-stack{left:0}.rlr-top-inner{grid-template-columns:1fr}.rlr-jobs,.rlr-jobs .rlr-locked-content,.rlr-jobs .rlr-locked-partial{grid-template-columns:1fr}.rlr-profile dl{grid-template-columns:1fr;gap:4px}.rlr-profile dd{margin-bottom:10px}}
-        @media(max-width:520px){.rlr-lock-pill{padding-left:12px;gap:8px}.rlr-lock-pill>span{font-size:13px}.rlr-lock-pill>button{font-size:13px;padding:8px 12px}.rlr-top{padding:110px 16px 40px}.rlr-main{padding:0 16px 60px}.rlr-letters span{width:62px;height:72px;font-size:38px}.rlr-bar{grid-template-columns:110px 1fr 36px;font-size:14px}}
+        @media(max-width:800px){.rlr-profile .llk-stack,.rlr-bars .llk-stack{left:0}.rlr-top-inner{grid-template-columns:1fr}.rlr-jobs,.rlr-jobs .llk-blur,.rlr-jobs .llk-content{grid-template-columns:1fr}.rlr-profile dl{grid-template-columns:1fr;gap:4px}.rlr-profile dd{margin-bottom:10px}}
+        @media(max-width:520px){.rlr-top{padding:110px 16px 40px}.rlr-main{padding:0 16px 60px}.rlr-letters span{width:62px;height:72px;font-size:38px}.rlr-bar{grid-template-columns:110px 1fr 36px;font-size:14px}}
         @media(prefers-reduced-motion:reduce){.rlr-letters span{animation:none}}
       `}</style>
 
@@ -332,24 +277,11 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
             </div>
           </section>
 
-          <section className="rlr-promo" aria-labelledby="rlr-promo" style={{ backgroundImage: `url(${heroBg})` }}>
-            <div>
-              <h2 id="rlr-promo">Vous vous posez des questions sur votre parcours professionnel ?<span>Rebond vous aide à y voir plus clair.</span></h2>
-              <ul>{MASTERCLASS_POINTS.map((point) => <li key={point}><Check aria-hidden="true" />{point}</li>)}</ul>
-              <a className="rlr-promo-cta" href="/fonctionnalites/masterclass" target="_blank" rel="noopener" onClick={() => capture("riasec_lead_masterclass_clicked", { letters: report.letters })}>
-                Découvrir nos masterclasses <ArrowRight size={16} />
-              </a>
-            </div>
-            <div className="rlr-promo-video">
-              <figure>
-                <figcaption>Exemple de masterclass</figcaption>
-                {/* Boucle muette, comme un GIF : aucun contrôle, aucun son. */}
-                <video autoPlay muted loop playsInline preload="auto" aria-label="Extrait d'une masterclass Rebond avec Valérie">
-                  <source src={MASTERCLASS_VIDEO} type="video/mp4" />
-                </video>
-              </figure>
-            </div>
-          </section>
+          <MasterclassPromo
+            question="Vous vous posez des questions sur votre parcours professionnel ?"
+            answer="Rebond vous aide à y voir plus clair."
+            onClick={() => capture("riasec_lead_masterclass_clicked", { letters: report.letters })}
+          />
 
           <section className="rlr-block" aria-labelledby="rlr-drives">
             <h2 id="rlr-drives">Vos trois moteurs, en détail</h2>
@@ -376,7 +308,7 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
                       <span><strong>{RIASEC_DIMENSIONS[dim].label} · {score(dim)}/100</strong><p>{RIASEC_DIMENSIONS[dim].drive}</p></span>
                     </header>
                     {gated ? (
-                      <LockedRest label="5 points cachés" partial onUnlock={startUnlock}>{details}</LockedRest>
+                      <LeadLocked label="5 points cachés" partial onUnlock={startUnlock}>{details}</LeadLocked>
                     ) : details}
                   </article>
                 );
@@ -412,7 +344,7 @@ export default function RiasecLeadResult({ onOpenLogin, onOpenRegister }: Props)
                 for (let start = 2; start < cards.length; start += 2) {
                   const row = cards.slice(start, start + 2);
                   rows.push(
-                    <LockedRest key={`row-${start}`} label={plural(row.length, "métier caché", "métiers cachés")} list partial onUnlock={startUnlock}>{row}</LockedRest>,
+                    <LeadLocked key={`row-${start}`} label={plural(row.length, "métier caché", "métiers cachés")} list partial onUnlock={startUnlock}>{row}</LeadLocked>,
                   );
                 }
                 return [...cards.slice(0, 2), ...rows];

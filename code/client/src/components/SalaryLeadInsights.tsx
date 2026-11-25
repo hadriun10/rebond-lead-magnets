@@ -1,4 +1,5 @@
-import { Award, Briefcase, Building2, Check, Layers, Lock, Plus, Target, TrendingUp } from "lucide-react";
+import { Award, Briefcase, Building2, Check, Layers, Plus, Target, TrendingUp } from "lucide-react";
+import type { ReactNode } from "react";
 import { formatEuros, type SalaryLeadReport } from "@/lib/salaryLeadJourney";
 
 /**
@@ -96,7 +97,15 @@ function DriverAmount({ driver, note, masked }: { driver: Driver; note: string; 
  * Les atouts en trois groupes : trouvés dans le parcours, ajoutés par la personne, et ceux
  * que nous ne retrouvons pas. Ces derniers se cliquent : « je l'ai » recalcule l'estimation.
  */
-export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false }: { drivers: Driver[]; claimed?: string[]; onToggle?: (key: string) => void; masked?: boolean }) {
+export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false, lock }: {
+  drivers: Driver[];
+  claimed?: string[];
+  onToggle?: (key: string) => void;
+  masked?: boolean;
+  /** Sans compte : pose une pastille « N gains cachés » sur chaque groupe de tuiles. */
+  lock?: (count: number, tiles: ReactNode) => ReactNode;
+}) {
+  const locked = (count: number, tiles: ReactNode) => lock ? lock(count, tiles) : tiles;
   const found = drivers.filter((driver) => driver.present && !claimed.includes(driver.key));
   const declared = drivers.filter((driver) => claimed.includes(driver.key));
   const missing = drivers.filter((driver) => !driver.present && !claimed.includes(driver.key)).sort((a, b) => b.gain - a.gain);
@@ -106,10 +115,9 @@ export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false 
       {counted.length > 0 && (
         <>
           <div className="sli-group-head">
-            <h3>Déjà comptés dans votre estimation <span>{counted.length}</span></h3>
-            <p>Ce qui fait déjà monter votre fourchette, et ce que chacun vous rapporte.</p>
+            <h3>Les éléments que nous avons déjà comptés dans votre rémunération <span>{counted.length}</span></h3>
           </div>
-          <ul className="sli-tiles">
+          {locked(counted.length, <ul className="sli-tiles">
             {found.map((driver) => (
               <li key={driver.key} className="on">
                 <span className="sli-tile-mark" aria-hidden="true"><Check size={16} /></span>
@@ -127,7 +135,7 @@ export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false 
                 {onToggle && <button type="button" className="sli-tile-undo" onClick={() => onToggle(driver.key)}>Retirer</button>}
               </li>
             ))}
-          </ul>
+          </ul>)}
         </>
       )}
       {missing.length > 0 && (
@@ -135,10 +143,10 @@ export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false 
           <div className="sli-group-head">
             <h3>Absents de votre parcours <span>{missing.length}</span></h3>
             <p>{onToggle
-              ? "Vous en avez un que votre CV ou votre LinkedIn ne montre pas ? Cliquez sur « Je l'ai » : votre fourchette se recalcule."
+              ? "Vous en avez un que votre CV ou votre LinkedIn ne montre pas ? Cliquez sur « Je l'ai » afin que votre fourchette se recalcule."
               : "Ce que chacun vous rapporterait s'il apparaissait dans votre parcours."}</p>
           </div>
-          <ul className="sli-tiles">
+          {locked(missing.length, <ul className="sli-tiles">
             {missing.map((driver) => {
               const body = (
                 <>
@@ -156,7 +164,7 @@ export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false 
                 </li>
               );
             })}
-          </ul>
+          </ul>)}
         </>
       )}
     </div>
@@ -169,19 +177,6 @@ const PILLAR_ICONS: Record<string, typeof Target> = {
 
 function scoreTone(score: number) {
   return score >= 15 ? "good" : score >= 10 ? "mid" : "low";
-}
-
-/** Bloc de déblocage posé sur ce qui est flouté. */
-export function SalaryUnlock({ onLinkedin, onEmail, title, detail = "Gratuit. Votre estimation est gardée dans votre espace Rebond." }: { onLinkedin: () => void; onEmail?: () => void; title: string; detail?: string }) {
-  return (
-    <div className="sli-unlock" role="group" aria-label="Débloquer l'analyse complète">
-      <span className="sli-unlock-icon" aria-hidden="true"><Lock size={18} /></span>
-      <strong>{title}</strong>
-      <p>{detail}</p>
-      <button type="button" className="sli-unlock-main" onClick={onLinkedin} data-testid="salary-unlock-linkedin">Débloquer gratuitement avec LinkedIn</button>
-      {onEmail && <button type="button" className="sli-unlock-alt" onClick={onEmail}>Ou créer un compte avec mon e-mail</button>}
-    </div>
-  );
 }
 
 export function SalaryPillars({ pillars, masked = false }: { pillars: SalaryLeadReport["pillars"]; masked?: boolean }) {
@@ -347,12 +342,6 @@ export const SALARY_INSIGHTS_CSS = `
   .sli-tiles strong .sli-masked{filter:blur(11px)}
   .sli-pillar-score .sli-masked{filter:blur(10px)}
   .sli-masked-bar{filter:blur(3px)}
-  .sli-unlock{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 24px));display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px 22px;box-shadow:0 22px 50px rgba(8,43,27,.18)}
-  .sli-unlock-icon{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#e9f4e1;color:var(--green)}
-  .sli-unlock strong{font-size:18px;color:var(--deep);line-height:1.3}
-  .sli-unlock p{margin:0;font-size:13px;color:var(--muted)}
-  .sli-unlock-main{margin-top:6px;width:100%;height:48px;border:0;border-radius:12px;background:var(--green);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 7px 16px rgba(45,147,38,.2)}
-  .sli-unlock-alt{background:none;border:0;padding:4px;font:inherit;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
   .sli-skills{display:grid;gap:18px}
   .sli-skills p{margin:0 0 8px;font-size:14px;color:var(--muted)}

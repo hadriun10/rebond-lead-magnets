@@ -5,7 +5,7 @@ const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g,
 /** Textes publics uniquement. Ne jamais mettre de donnée de profil ni d'identifiant d'estimation dans ce HTML. */
 export function salaryEstimateInitialHtml(): string {
   return `<main id="salary-estimate-initial">
-    <h1>Quel salaire pouvez-vous demander ?</h1>
+    <h1>Quel salaire valez-vous sur le marché de l'emploi ?</h1>
     <p>Déposez votre CV ou votre profil LinkedIn : en moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et pourquoi.</p>
     <h2>Votre fourchette, calculée sur votre parcours</h2>
     <ul>
@@ -13,6 +13,13 @@ export function salaryEstimateInitialHtml(): string {
       <li>La fourchette du marché pour ce métier, ajustée à votre région.</li>
       <li>Votre place dans cette fourchette, selon vos responsabilités, vos compétences et vos employeurs.</li>
       <li>Les leviers pour viser le haut de la fourchette.</li>
+    </ul>
+    <h2>D'où viennent nos chiffres</h2>
+    <p>Nous croisons uniquement des données publiques. L'IA lit votre parcours mais ne fixe aucun montant.</p>
+    <ul>
+      <li>Les études de rémunération 2026 de Hays, Michael Page et Page Personnel, métier par métier.</li>
+      <li>Les minima de la convention collective de la Métallurgie 2026 et le SMIC 2026, qui fixent le plancher.</li>
+      <li>Votre CV, ou ce que votre profil LinkedIn affiche publiquement.</li>
     </ul>
     <p>Activez JavaScript pour déposer votre CV et lancer l'estimation.</p>
     <section aria-labelledby="salary-faq-title">

@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useRoute } from "wouter";
-import { ArrowRight, RotateCcw, X } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import heroBg from "@assets/hero-bg-banner-1774607937452.jpg";
 import SEO from "@/components/SEO";
 import MarketingNavbar from "@/components/MarketingNavbar";
 import MarketingFooter from "@/components/MarketingFooter";
 import { SalaryLeadScale } from "@/components/SalaryLeadScale";
-import { SALARY_INSIGHTS_CSS, SalaryComposition, SalaryDrivers, SalaryPillars, SalaryUnlock } from "@/components/SalaryLeadInsights";
+import { SALARY_INSIGHTS_CSS, SalaryComposition, SalaryDrivers, SalaryPillars } from "@/components/SalaryLeadInsights";
+import { LEAD_LOCKED_CSS, LeadLocked, LeadLockPill } from "@/components/LeadLocked";
+import { MasterclassPromo } from "@/components/MasterclassPromo";
+import { JobsPromo } from "@/components/JobsPromo";
 import { capture } from "@/lib/posthog";
 import { useAuth } from "@/hooks/useAuth";
 import { LeadJobSearch } from "@/components/LeadJobSearch";
@@ -89,14 +92,16 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
     })();
   }, [signedIn, result, id]);
   const gated = Boolean(result && isLockedReport(result.report));
-  // Boutons de test (croix, « remettre le flou ») : uniquement dans l'aperçu local, jamais en ligne.
+  // Lien de test « remettre le flou » : uniquement dans l'aperçu local, jamais en ligne.
   const previewTools = import.meta.env.VITE_SALARY_PREVIEW_TOOLS === "1";
-  const startUnlock = (method: "linkedin" | "email") => {
+  const startUnlock = () => {
     try { sessionStorage.setItem(SALARY_LEAD_PENDING_KEY, id); } catch { /* ignoré */ }
-    capture("salary_lead_unlock_clicked", { method });
-    if (method === "linkedin") window.location.href = salaryUnlockUrl(id);
-    else onOpenRegister?.();
+    capture("salary_lead_unlock_clicked", { method: "linkedin" });
+    window.location.href = salaryUnlockUrl(id);
   };
+  const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
+  /** Sans compte : la section reste lisible, ses chiffres sont floutés, une pastille débloque. */
+  const lock = (label: string, body: ReactNode) => gated ? <LeadLocked label={label} partial onUnlock={startUnlock} className="slr-locked">{body}</LeadLocked> : body;
 
   // Atouts que la personne déclare avoir : l'estimation se recalcule dans le navigateur.
   const [claimed, setClaimed] = useState<string[]>([]);
@@ -132,17 +137,10 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
         .slr-claimed button{background:none;border:0;padding:0;font:inherit;font-size:13px;color:#0b3a13;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
         .slr-caveat{margin:8px 0 0;max-width:640px;font-size:13px;line-height:1.5;color:#b9d2b1}
         .slr-detail{position:relative}
-        /* Au chargement, l'encart se pose sous la barre « Vous / Marché » ; dès qu'on fait défiler,
-           il se cale vers le milieu de l'écran et y reste jusqu'à la fin de l'analyse. */
-        .slr-overlay{position:sticky;top:calc(50vh - 200px);height:0;z-index:40;display:flex;justify-content:center}
-        .slr-overlay-card{position:relative;top:40px;width:min(460px,100%)}
-        @media(max-width:520px){.slr-overlay{top:calc(50vh - 220px)}}
-        .slr-overlay-card .sli-unlock{position:relative;left:auto;top:auto;transform:none;width:100%}
         .slr-scale-masked .sls-ends span,.slr-scale-masked .sls-you-label{filter:blur(7px)}
         /* Le flou se règle sur la taille du texte : 6 px laissent lire un chiffre de 70 px. */
         .slr-amount .sli-masked{filter:blur(24px)}
         .slr-unit .sli-masked{filter:blur(9px)}
-        .slr-gate-close{position:absolute;z-index:4;top:-14px;right:-14px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--deep);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 14px rgba(8,43,27,.15)}
         .slr-test-tools{margin:28px 0 0;font-size:13px}.slr-test-tools a{color:#a5432a;text-decoration:underline;text-underline-offset:3px}
         .slr-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
         .slr-chips span{border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 12px;font-size:13px;color:#e3eedc}
@@ -171,6 +169,8 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
         .slr-empty{background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px}
         .slr-block .slr-sub{margin:-8px 0 18px;color:var(--muted);font-size:15px;max-width:62ch}
         ${SALARY_INSIGHTS_CSS}
+        ${LEAD_LOCKED_CSS}
+        .slr-hero-lock{display:flex;justify-content:center;margin:6px 0 4px}
         @media(max-width:520px){.slr-top{padding:110px 16px 0}.slr-main{padding:0 16px 60px}.slr-scale{padding:2px 14px 10px}}
       `}</style>
 
@@ -181,7 +181,7 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
           {!report && !error && <p className="slr-hello" aria-live="polite" style={{ paddingBottom: 60 }}>Ouverture de votre estimation…</p>}
           {report && (
             <section aria-labelledby="slr-title">
-              <p className="slr-hello" id="slr-title">Selon nos estimations, vous valez environ</p>
+              <p className="slr-hello" id="slr-title">Sur le marché du travail, vous pouvez estimer une rémunération d'approximativement :</p>
               {gated ? (
                 <>
                   <p className="slr-amount" data-testid="salary-lead-range" aria-label="Fourchette réservée aux membres"><span className="sli-masked">00 000 €</span> – <span className="sli-masked">00 000 €</span></p>
@@ -217,7 +217,10 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
               </div>
               <div className={`slr-scale ${gated ? "slr-scale-masked" : ""}`}>
                 {gated
-                  ? <SalaryLeadScale market={{ min: 44_000, max: 56_000 }} range={{ min: 50_000, max: 55_000 }} />
+                  ? <>
+                      <SalaryLeadScale market={{ min: 44_000, max: 56_000 }} range={{ min: 50_000, max: 55_000 }} />
+                      <div className="slr-hero-lock" id="slr-unlock"><LeadLockPill label={unlocking ? "Ouverture de votre estimation…" : "Votre fourchette est cachée"} onUnlock={startUnlock} /></div>
+                    </>
                   : <SalaryLeadScale market={report.market} range={report.range} animate />}
               </div>
             </section>
@@ -237,48 +240,44 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
         {report && (
           <>
             <div className="slr-detail">
-            {gated && (
-              <div className="slr-overlay" id="slr-unlock">
-                <div className="slr-overlay-card">
-                  {previewTools && (
-                    <button type="button" className="slr-gate-close" onClick={() => startUnlock("linkedin")} aria-label="Retirer le flou (mode test)" title="Retirer le flou (mode test)">
-                      <X size={18} />
-                    </button>
-                  )}
-                  <SalaryUnlock
-                    title={unlocking ? "Ouverture de votre analyse complète…" : "Débloquez tous les chiffres de votre estimation"}
-                    detail="Votre fourchette, ce que vous rapporte chaque atout, vos notes et vos gains possibles. Gratuit, et gardé dans votre espace Rebond."
-                    onLinkedin={() => startUnlock("linkedin")}
-                    onEmail={onOpenRegister ? () => startUnlock("email") : undefined}
-                  />
-                </div>
-              </div>
-            )}
-
             <section className="slr-block" aria-labelledby="slr-build">
               <h2 id="slr-build">Comment calculons-nous ce salaire ?</h2>
               <p className="slr-sub">Chaque morceau de la barre, c'est ce qu'un élément de votre parcours vous rapporte.</p>
-              <SalaryComposition build={report.build} drivers={report.drivers} masked={gated} />
+              {lock(plural(report.build.length, "montant caché", "montants cachés"), <SalaryComposition build={report.build} drivers={report.drivers} masked={gated} />)}
               {report.explanation.slice(2).map((line) => <p key={line} style={{ marginTop: 14 }}>{line}</p>)}
             </section>
 
             <section className="slr-block" aria-labelledby="slr-drivers">
-              <h2 id="slr-drivers">Vos atouts</h2>
-              <SalaryDrivers drivers={report.drivers} claimed={claimed} masked={gated} onToggle={original && !isLockedReport(original) && original.profile ? toggleClaim : () => document.getElementById("slr-unlock")?.scrollIntoView({ behavior: "smooth", block: "center" })} />
+              <h2 id="slr-drivers">Les éléments qui peuvent faire gonfler votre salaire</h2>
+              <SalaryDrivers
+                drivers={report.drivers}
+                claimed={claimed}
+                masked={gated}
+                lock={gated ? (count, tiles) => lock(plural(count, "gain caché", "gains cachés"), tiles) : undefined}
+                onToggle={original && !isLockedReport(original) && original.profile ? toggleClaim : () => document.getElementById("slr-unlock")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+              />
             </section>
+
+            <MasterclassPromo
+              question="Envie de progresser dans votre carrière ?"
+              answer="Les masterclasses Rebond vous montrent comment."
+              onClick={() => capture("salary_lead_masterclass_clicked", { locked: gated })}
+            />
 
             {report.pillars?.length > 0 && (
               <section className="slr-block" aria-labelledby="slr-pillars">
                 <h2 id="slr-pillars">Analyse détaillée pilier par pilier</h2>
                 <p className="slr-sub">Ce qu'un recruteur regarde pour fixer votre salaire, noté sur 20, avec quoi faire pour progresser.</p>
-                <SalaryPillars pillars={report.pillars} masked={gated} />
+                {lock(plural(report.pillars.length, "note cachée", "notes cachées"), <SalaryPillars pillars={report.pillars} masked={gated} />)}
               </section>
             )}
+
+            <JobsPromo jobTitle={jobSearchTitle(report.role)} onClick={() => capture("salary_lead_jobs_promo_clicked", { locked: gated })} />
 
             {report.levers.length > 0 && (
               <section className="slr-block" aria-labelledby="slr-levers">
                 <h2 id="slr-levers">Pour être mieux payé au prochain poste</h2>
-                <ol className="slr-levers">
+                {lock(plural(report.levers.length, "gain caché", "gains cachés"), <ol className="slr-levers">
                   {report.levers.map((lever) => (
                     <li key={lever.title}>
                       <b>
@@ -290,7 +289,7 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
                       <span>{lever.detail}</span>
                     </li>
                   ))}
-                </ol>
+                </ol>)}
               </section>
             )}
 

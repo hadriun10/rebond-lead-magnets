@@ -465,7 +465,7 @@ export function fallbackPillars(profile: SalaryProfile, yearsXp: number, tier: S
       key: "seniority",
       score: clamp(6 + yearsXp * 1.5),
       finding: yearsXp
-        ? `${yearsXp} an${yearsXp > 1 ? "s" : ""} d'expérience comptés, stages et jobs courts retirés.`
+        ? `${yearsXp} an${yearsXp > 1 ? "s" : ""} d'expérience comptés.`
         : "Votre expérience professionnelle comptée reste courte : stages et jobs de quelques mois ne comptent pas.",
       advice: yearsXp < 3
         ? "Pour votre prochain poste, privilégiez celui qui vous donnera le plus d'autonomie : c'est ce qui fait passer de junior à confirmé, et le salaire avec."

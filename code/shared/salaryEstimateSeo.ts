@@ -1,7 +1,7 @@
 /** Textes publics partagés : FAQ visible, HTML pour les robots et JSON-LD restent alignés. */
 export const SALARY_ESTIMATE_PATH = "/estimation-salaire";
 export const SALARY_ESTIMATE_CANONICAL = "https://rebond.pro/estimation-salaire";
-export const SALARY_ESTIMATE_TITLE = "Quel salaire demander ? Estimation gratuite depuis votre CV | Rebond";
+export const SALARY_ESTIMATE_TITLE = "Quel salaire valez-vous ? Estimation gratuite depuis votre CV | Rebond";
 export const SALARY_ESTIMATE_DESCRIPTION =
   "Découvrez le salaire auquel vous pouvez prétendre : fourchette brute annuelle selon votre métier, votre expérience et votre région, calculée depuis votre CV ou votre profil LinkedIn.";
 

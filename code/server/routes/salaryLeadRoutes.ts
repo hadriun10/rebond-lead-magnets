@@ -13,7 +13,8 @@ import {
   reserveQuotas,
   type Quota,
 } from "../lib/publicLeadLimits";
-import { detectCvMimeType, extractText } from "./cvLeadRoutes";
+import { detectCvMimeType } from "./cvLeadRoutes";
+import { extractCvText } from "../utils/cvTextExtraction";
 import { buildProfileDossier } from "../services/linkedinLeadAnalysis";
 import { fetchProfile, HarvestError, publicIdentifierFrom, searchProfiles } from "../services/linkedinLeadHarvest";
 import { extractSalaryProfile, SalaryLeadOutputError } from "../services/salaryLeadExtraction";
@@ -166,7 +167,7 @@ function inputOf(req: Request, res: Response): Input | null {
       source: "cv",
       read: async () => {
         if (mime.startsWith("image/")) return { kind: "image", dataUrl: `data:${mime};base64,${buffer.toString("base64")}` };
-        const content = await extractText(buffer, mime);
+        const content = await extractCvText(buffer, mime);
         if (content.trim().length < 80) {
           throw new SalaryLeadOutputError("Ce CV ne contient presque pas de texte lisible (PDF scanné ?). Envoyez-le en photo ou en Word.");
         }

@@ -1,9 +1,12 @@
 import { respondIfApecPaused } from "./services/apecAccessPolicy";
+import { registerProjectionMaintenanceRoutes } from "./routes/projectionMaintenanceRoutes";
 import { isInternalAnalyticsUser } from "./lib/internalAnalyticsUser";
-import { isPreviewAnalyticsRequest } from "./lib/analyticsOrigin";
 import { registerEmailPreferenceAnalyticsRoutes } from "./routes/emailPreferenceAnalyticsRoutes";
-import { registerSitemapFamilies, getSitemapFamilies, FAMILY_PAGE_SIZE } from "./seo/sitemapFamilies";
-import { createSitemapIndexSnapshot } from "./seo/sitemapIndexSnapshot";
+import { registerNightlyJobSitemapRoutes } from "./seo/jobSitemapRoutes";
+import { hubPublicationEnabled, hasPublishedHubCatalogue, readPublishedHubSitemap } from "./services/employmentHubPublication";
+import { getJobSitemapStorage } from "./seo/jobSitemapStorage";
+import { createNewsSitemapSource, registerNewsSitemapRoutes } from "./seo/newsSitemap";
+import { pagesSitemapXml } from "./seo/pagesSitemap";
 import { registerUserJourneyRoutes } from "./routes/userJourneyRoutes";
 import { registerDiscoveryRoutes } from "./routes/discoveryRoutes";
 import { registerModuleFeedbackRoutes } from "./routes/moduleFeedbackRoutes";
@@ -14,14 +17,16 @@ import type { Express, RequestHandler } from "express";
 import { createServer, type Server } from "http";
 import { classifyWatchdogRun } from "./services/syncWatchdogRun";
 import { readSourceObservation } from "./services/sourceSyncObservationService";
-import { request as httpsRequest } from "https";
 import { randomUUID } from "crypto";
 import DOMPurify from "isomorphic-dompurify";
 import { buildSeoHtml } from "./seo-prerender";
 import { cvAnalysisInitialHtml } from "./cvAnalysisSeoHtml";
 import { linkedinAnalysisInitialHtml } from "./linkedinAnalysisSeoHtml";
 import { salaryEstimateInitialHtml } from "./salaryEstimateSeoHtml";
+import { riasecTestInitialHtml } from "./riasecTestSeoHtml";
+import { initializeRiasecLeadRoutes, registerRiasecLeadRoutes } from "./routes/riasecLeadRoutes";
 import { PUBLIC_PAGE_META, PUBLIC_SITEMAP_PAGES, PUBLIC_IMAGE_SITEMAP_PAGES } from "@shared/serverPublicPages";
+import { publicInterfaceText, publicInterfaceSchema } from "@shared/publicInterfaceCopy";
 import { promises as dnsPromises } from "dns";
 import path from "path";
 import fs from "fs";
@@ -102,6 +107,7 @@ import { registerCommunityRoutes } from "./routes/communityRoutes";
 import { registerCandidatureAiRoutes } from "./routes/candidatureAiRoutes";
 import { registerMicrolearningRoutes } from "./routes/microlearningRoutes";
 import { registerInterviewRoutes } from "./routes/interviewRoutes";
+import { registerApplicationDetailRoute } from "./routes/applicationDetailRoute";
 import { registerOnboardingRoutes } from "./routes/onboardingRoutes";
 import { registerAiCoachingRoutes } from "./routes/aiCoachingRoutes";
 import { registerRebondIaV2Routes } from "./routes/rebondIaV2Routes";
@@ -112,11 +118,10 @@ import { registerApplicationRoutes } from "./routes/applicationRoutes";
 import { registerExtensionJobRoutes } from "./routes/extensionJobRoutes";
 import { createChromeApplication } from "./services/chromeApplicationSaveService";
 import { registerCvStudioRoutes } from "./routes/cvStudioRoutes";
+import { registerCvStudio2Routes } from "./routes/cvStudio2Routes";
 import { initializeCvLeadRoutes, registerCvLeadRoutes } from "./routes/cvLeadRoutes";
 import { initializeLinkedinLeadRoutes, registerLinkedinLeadRoutes } from "./routes/linkedinLeadRoutes";
 import { initializeSalaryLeadRoutes, registerSalaryLeadRoutes } from "./routes/salaryLeadRoutes";
-import { initializeRiasecLeadRoutes, registerRiasecLeadRoutes } from "./routes/riasecLeadRoutes";
-import { riasecTestInitialHtml } from "./riasecTestSeoHtml";
 import { registerReferralRoutes } from "./routes/referralRoutes";
 import { FT_STOCK_MAX_DAYS, ftStockDays, retiredFtHistory } from './routes/franceTravailMaintenance';
 import { ensureReferralSchema, attachAttribution } from "./services/referralService";
@@ -149,6 +154,11 @@ import { setupCheckinRoutes } from "./checkinRoutes";
 import { parseCV, parseCVForProfileUpdate, parseCVFromPDF, parseCVFromImage, streamChatWithRebondIA, chatWithRebondIA, adaptCVToJob } from "./openai";
 import { composeContext, invalidateLearningCache } from "./contextOrchestrator";
 import { ObjectStorageService, ObjectNotFoundError, ObjectAclAccessDeniedError, objectStorageClient, signObjectURL, getSidecarGCSToken, parseObjectPath } from "./objectStorage";
+import { PublicObjectResolutionBusy, publicObjectResolutions, publicObjectTimings } from "./services/publicObjectProbe";
+import {
+  createVideoStaging, downloadStagedVideo, enqueueVideoProcessing, openVideoUpload, optimizeVideo,
+  removeVideoStaging, stageVideoChunk, uploadStagedVideo, VideoRequestError, VIDEO_CHUNK_SIZE,
+} from "./services/cmsVideoProcessing";
 import { setObjectAclPolicy } from "./objectAcl";
 import { triggerWorkflow } from "./automation";
 import { automationEventService } from "./services/automationEventService";
@@ -158,8 +168,6 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const pdfParse = require("pdf-parse");
 const mammoth = require("mammoth");
-import { importCMSData } from "./migrate-cms-api";
-import { exportElearningCMSData } from "./migrate-elearning-api";
 import { csrfProtection, conditionalCsrfProtection, csrfErrorHandler } from "./auth/csrf";
 import { jobAggregatorService } from "./services/jobAggregator";
 import { jobMatchingService } from "./services/jobMatching";
@@ -175,6 +183,7 @@ import { syncHealthService } from "./services/syncHealthService";
 import { sealNightlyEnrollment } from "./services/jobPoolNightlyCycle";
 import { startNightlyCronParticipant } from "./routes/jobPoolNightlyStart";
 import { poolError } from "./services/jobPoolJournal";
+import { summarizePoolError } from "./services/jobPoolRowFailure";
 import { measureEmbeddingDrain } from "./services/jobEmbeddingService";
 import { getCompanyNews } from "./services/googleNewsService";
 import { companyEnrichmentService } from "./services/companyEnrichmentService";
@@ -475,26 +484,15 @@ const cmsAssetUpload = multer({
   }
 });
 
-// Configure multer for chunked video upload. Replit proxy effective body limit is ~16 MB;
-// keeping chunks at 8 MB (client) → accept up to 12 MB server-side for multipart overhead.
+// Bound multipart staging before parsing so concurrent uploads cannot fill disk.
+const videoChunkDirectories = new WeakMap<object, string>();
+let activeVideoChunks = 0;
 const videoChunkUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 12 * 1024 * 1024 },
-});
-
-// In-memory store for active video upload sessions (admin only).
-// Chunks are accumulated server-side then saved to GCS in one file.save() call —
-// avoids createResumableUpload() which makes an outgoing HTTPS call that can
-// fail in some environments ("fetch failed"). Keyed by uploadId (UUID).
-const videoUploadSessions = new Map<string, {
-  bucketId: string;
-  objectPath: string;
-  filename: string;
-  label?: string;
-  fileSize: number;
-  contentType: string;
-  chunks: Buffer[];
-}>();
+  storage: multer.diskStorage({
+    destination: (req, _file, done) => done(null, videoChunkDirectories.get(req)!),
+  }),
+  limits: { fileSize: VIDEO_CHUNK_SIZE, files: 1, fields: 3, parts: 4, fieldSize: 128 },
+}).single("chunk");
 
 // DO NOT ADD NEW ROUTES HERE — use server/routes/<domain>.ts instead.
 // See server/routes/bootcampRoutes.ts for the pattern.
@@ -557,7 +555,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   app.use(['/api/public/cv-lead', '/api/cv-lead'], cvLeadStartup.guard);
   app.use(['/api/public/linkedin-lead', '/api/linkedin-lead'], linkedinLeadStartup.guard);
   app.use(['/api/public/salary-lead', '/api/salary-lead'], salaryLeadStartup.guard);
-  app.use(['/api/public/riasec-lead', '/api/riasec-lead'], riasecLeadStartup.guard);
+  app.use(['/api/public/riasec-lead', '/api/riasec-lead', '/api/me/psychometric-tests'], riasecLeadStartup.guard);
   app.use('/api/job-pool', journalStartup.guard);
   registerAdminAnalyticsRoutes(app);
   registerPaywallRoutes(app);
@@ -583,109 +581,24 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   const _LISTINGS_VILLES_COUNT  = LISTINGS_VILLES.length;
   const _LISTINGS_TOTAL_PAGES   = Math.ceil((_LISTINGS_METIERS_COUNT * _LISTINGS_VILLES_COUNT) / SITEMAP_PAGE_SIZE);
 
-  // Sitemap.xml route — compact, shared snapshot with at most 60s freshness.
-  // ── Sitemap index — points to evergreen content + jobs sitemap ────────────
+  // Index and offer XML are generated outside web requests and stored durably.
   const GOOGLEBOT_UA_RE = /googlebot/i;
-  registerSitemapFamilies(app);
-  const loadSitemapIndex = createSitemapIndexSnapshot(
-    async () => {
-      const { publicJobSearchService } = await import("./services/publicJobSearchService");
-      return publicJobSearchService.countIndexableJobs();
-    },
-    getSitemapFamilies,
-    SITEMAP_PAGE_SIZE,
-    FAMILY_PAGE_SIZE,
-  );
-
-  app.get('/sitemap.xml', async (req, res) => {
-    try {
-      const baseUrl = 'https://rebond.pro';
-      const { totalIndexable, jobPageCount, familyPages, listingsPageCount } = await loadSitemapIndex();
-
-      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-      xml += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-      xml += `  <sitemap><loc>${baseUrl}/sitemap-pages.xml</loc></sitemap>\n`;
-      for (const { family, pages } of familyPages) {
-        for (let page=1; page<=pages;page++) {
-          xml += `<sitemap><loc>${baseUrl}/sitemap-${family}${page === 1 ? "" : `-${page}`}.xml</loc></sitemap>\n`;
-        }
-      }
-      xml += `  <sitemap><loc>${baseUrl}/sitemap-images.xml</loc></sitemap>\n`;
-      xml += `  <sitemap><loc>${baseUrl}/sitemap-news.xml</loc></sitemap>\n`;
-      for (let p = 1; p <= jobPageCount; p++) {
-        xml += `  <sitemap><loc>${baseUrl}/sitemap-jobs-${p}.xml</loc></sitemap>\n`;
-      }
-      // Legacy listing endpoints remain usable but are no longer submitted as
-      // a duplicate family in the index.
-      xml += '</sitemapindex>';
-
-      const ua = req.headers['user-agent'] || '';
-      if (GOOGLEBOT_UA_RE.test(ua)) {
-        console.log(
-          `[SitemapIndex] Googlebot crawled sitemap index — ${jobPageCount} job page(s), ${listingsPageCount} listings page(s), ${totalIndexable} indexable jobs`
-        );
-      }
-
-      res.header('Content-Type', 'application/xml; charset=utf-8');
-      res.set("Cache-Control", CACHE.HOUR);
-      res.send(xml);
-    } catch (error: any) {
-      console.error('Error generating sitemap index:', error);
-      res.status(500).send('Error generating sitemap index');
-    }
+  const newsSitemaps = createNewsSitemapSource(() => storage.getAllBlogPosts(true, "fr", false, true));
+  registerNightlyJobSitemapRoutes(app, getJobSitemapStorage, newsSitemaps.paths, {
+    enabled: hubPublicationEnabled,
+    available: hasPublishedHubCatalogue,
+    entries: async () => (await readPublishedHubSitemap()).entries,
   });
+  registerNewsSitemapRoutes(app, newsSitemaps);
 
   // ── Evergreen pages: landing, blog, masterclasses, legal ──────────────────
   app.get('/sitemap-pages.xml', async (req, res) => {
     try {
-      const [posts] = await Promise.all([
-        storage.getAllBlogPosts(true, "fr", false),
-      ]);
-
-      const baseUrl = 'https://rebond.pro';
-      const today = new Date().toISOString().split('T')[0];
-
-      let urlsServed = 0;
-      const url = (loc: string, opts: { lastmod?: string; changefreq: string; priority: string }) => {
-        urlsServed++;
-        return `  <url>\n    <loc>${loc}</loc>\n${opts.lastmod ? `    <lastmod>${opts.lastmod}</lastmod>\n` : ""}    <changefreq>${opts.changefreq}</changefreq>\n    <priority>${opts.priority}</priority>\n  </url>\n`;
-      };
-
-      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-      xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-
-      // ── Core pages ────────────────────────────────────────────────────────
-      for (const page of PUBLIC_SITEMAP_PAGES) {
-        xml += url(`${baseUrl}${page.path}`, page);
-      }
-      // /signup and /login intentionally excluded: both render noindex pages (Login.tsx / SignIn.tsx
-      // carry noindex={true}) — submitting them to GSC while they are noindex wastes crawl budget
-      // and generates "Excluded by noindex" coverage errors.
-
-      // ── Blog posts ────────────────────────────────────────────────────────
-      for (const post of posts) {
-        const pUpdatedAt: any = post.updatedAt;
-        const pPublishedAt: any = post.publishedAt;
-        const lastmod = pUpdatedAt
-          ? (typeof pUpdatedAt === 'string' ? pUpdatedAt.split('T')[0] : (pUpdatedAt as Date).toISOString().split('T')[0])
-          : pPublishedAt
-            ? (typeof pPublishedAt === 'string' ? pPublishedAt.split('T')[0] : (pPublishedAt as Date).toISOString().split('T')[0])
-            : undefined;
-        xml += url(`${baseUrl}/blog/${post.slug}`, { lastmod, changefreq: 'monthly', priority: '0.7' });
-      }
-
-      // Masterclass pages (/learn/:slug) are excluded from the sitemap because they
-      // require authentication — unauthenticated visitors are redirected to login, and
-      // the server sets X-Robots-Tag: noindex for all /learn/ paths. Including them in
-      // the sitemap while they carry noindex contradicts GSC and wastes crawl budget.
-
-      // Legal pages intentionally excluded from sitemap (noindex — boilerplate content,
-      // wastes crawl budget). /cgu, /cgv, /confidentialite, /legal all carry noindex meta.
-
-      xml += '</urlset>';
+      const posts = await storage.getAllBlogPosts(true, "fr", false, true);
+      const xml = pagesSitemapXml(posts);
       const ua = req.headers['user-agent'] || '';
       if (GOOGLEBOT_UA_RE.test(ua)) {
-        console.log(`[SitemapPages] Googlebot crawled batch 1 — ${urlsServed} URLs served`);
+        console.log(`[SitemapPages] Googlebot crawled pages and published blog articles`);
       }
 
       res.header('Content-Type', 'application/xml; charset=utf-8');
@@ -701,7 +614,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Helps Google Images index key visuals from the homepage and blog articles.
   app.get('/sitemap-images.xml', async (req, res) => {
     try {
-      const posts = await storage.getAllBlogPosts(true, "fr", false);
+      const posts = await storage.getAllBlogPosts(true, "fr", false, true);
       const baseUrl = 'https://rebond.pro';
       let urlsServed = PUBLIC_IMAGE_SITEMAP_PAGES.length;
 
@@ -758,123 +671,8 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     }
   });
 
-  // ── Google News sitemap — recent blog articles (< 48 h) ──────────────────
-  // Required format for Google News inclusion; only articles published within
-  // the last 48 hours qualify. Older posts are silently excluded.
-  app.get('/sitemap-news.xml', async (req, res) => {
-    try {
-      const posts = await storage.getAllBlogPosts(true, "fr", false);
-      const baseUrl = 'https://rebond.pro';
-      // Google News Sitemap: include all published articles so Google can
-      // discover and index the full blog catalogue. Google evaluates recency
-      // itself for News placement; older entries are simply ignored for News
-      // but still help general crawl discovery.
-      const recentPosts = posts
-        .filter((p) => p.publishedAt != null && new Date(p.publishedAt).getTime() >= Date.now() - 48 * 3600000)
-        .sort((a, b) => new Date(b.publishedAt as any).getTime() - new Date(a.publishedAt as any).getTime());
 
-      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-      xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n';
-      xml += '        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n';
-
-      for (const post of recentPosts) {
-        // Format: YYYY-MM-DDTHH:mmZ (no seconds/ms — Google News recommended format)
-        const d = new Date(post.publishedAt as any);
-        const pubDate = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}T${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`;
-        const title = (post.title || '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c] || c));
-        xml += `  <url>\n`;
-        xml += `    <loc>${baseUrl}/blog/${post.slug}</loc>\n`;
-        xml += `    <news:news>\n`;
-        xml += `      <news:publication>\n`;
-        xml += `        <news:name>Rebond</news:name>\n`;
-        xml += `        <news:language>fr</news:language>\n`;
-        xml += `      </news:publication>\n`;
-        xml += `      <news:publication_date>${pubDate}</news:publication_date>\n`;
-        xml += `      <news:title>${title}</news:title>\n`;
-        xml += `    </news:news>\n`;
-        xml += `  </url>\n`;
-      }
-
-      xml += '</urlset>';
-      const ua = req.headers['user-agent'] || '';
-      if (GOOGLEBOT_UA_RE.test(ua)) {
-        console.log(`[SitemapNews] Googlebot crawled batch 1 — ${recentPosts.length} URLs served`);
-      }
-      res.header('Content-Type', 'application/xml; charset=utf-8');
-      res.set('Cache-Control', 'no-cache');
-      res.send(xml);
-    } catch (error: any) {
-      console.error('Error generating sitemap-news:', error);
-      res.status(500).send('Error generating sitemap-news');
-    }
-  });
-
-  // ── Jobs sitemap — only direct-source offers (no aggregators) ─────────────
-  // SEO note: GSC was reporting ~2000 "Détectée, actuellement non indexée"
-  // because aggregator-sourced offers (France Travail, Adzuna, LinkedIn,
-  // Indeed, Monster, Jooble, Meteojob, WTTJ, HelloWork, APEC, RegionsJob) are
-  // duplicates of more authoritative sites and Google refuses to index them.
-  // The query in publicJobSearchService.getRecentActiveJobsForSitemap() now
-  // filters those sources out, and PublicJobDetail.tsx adds a noindex meta
-  // for the same set so legacy crawled URLs are progressively de-indexed.
-  // We still cap at 500 to fit crawl budget on a young domain.
-  // ── Helper: render one page of the jobs sitemap ───────────────────────────
-  const renderJobsSitemapPage = async (page: number, req: any, res: any) => {
-    try {
-      const { publicJobSearchService } = await import("./services/publicJobSearchService");
-      const offset = (page - 1) * SITEMAP_PAGE_SIZE;
-      const jobs = await publicJobSearchService.getRecentActiveJobsForSitemap(SITEMAP_PAGE_SIZE, offset).catch(() => []);
-
-      const baseUrl = 'https://rebond.pro';
-      const today = new Date().toISOString().split('T')[0];
-      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-
-      const urlTag = (loc: string, opts: { lastmod?: string; changefreq: string; priority: string }) =>
-        `  <url>\n    <loc>${loc}</loc>\n${opts.lastmod ? `    <lastmod>${opts.lastmod}</lastmod>\n` : ""}    <changefreq>${opts.changefreq}</changefreq>\n    <priority>${opts.priority}</priority>\n  </url>\n`;
-
-      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-      xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-
-      let skippedNoSlug = 0;
-      for (const j of jobs) {
-        if (!j.slug) { skippedNoSlug++; continue; }
-        const updatedAt = j.updatedAt ? (j.updatedAt instanceof Date ? j.updatedAt : new Date(j.updatedAt)) : null;
-        const lastmod = updatedAt && Number.isFinite(updatedAt.getTime()) ? updatedAt.toISOString().split('T')[0] : undefined;
-        const isRecent = !!updatedAt && updatedAt.getTime() > sevenDaysAgo;
-        xml += urlTag(`${baseUrl}/emploi/o/${j.slug}`, {
-          lastmod,
-          changefreq: isRecent ? 'daily' : 'weekly',
-          priority: isRecent ? '0.7' : '0.5',
-        });
-      }
-      if (skippedNoSlug > 0) console.warn(`[Sitemap] Skipped ${skippedNoSlug} jobs without slug (backfill pending)`);
-
-
-      xml += '</urlset>';
-      const ua = req.headers['user-agent'] || '';
-      if (GOOGLEBOT_UA_RE.test(ua)) {
-        console.log(`[SitemapJobs] Googlebot crawled page ${page} — ${jobs.length - skippedNoSlug} URLs served`);
-      }
-      res.header('Content-Type', 'application/xml; charset=utf-8');
-      // Expired URLs must leave the sitemap immediately, not after a CDN TTL.
-      res.set("Cache-Control", "no-store");
-      res.send(xml);
-    } catch (error: any) {
-      console.error(`Error generating sitemap-jobs page ${page}:`, error);
-      res.status(500).send('Error generating sitemap-jobs');
-    }
-  };
-
-  // Canonical paginated routes: sitemap-jobs-1.xml, sitemap-jobs-2.xml, ...
-  app.get('/sitemap-jobs-:page.xml', async (req, res) => {
-    const page = Math.max(1, parseInt(req.params.page, 10) || 1);
-    await renderJobsSitemapPage(page, req, res);
-  });
-
-  // Backwards-compat alias: /sitemap-jobs.xml → page 1
-  app.get('/sitemap-jobs.xml', async (req, res) => {
-    await renderJobsSitemapPage(1, req, res);
-  });
+  // Job sitemap routes are registered above: stored XML only, no live job SQL.
 
   // ── IndexNow key verification file — required by api.indexnow.org ──────────
   // Serve GET /<INDEXNOW_KEY>.txt so search engines can verify key ownership.
@@ -1355,18 +1153,21 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
             console.error('[CV Registration] buildRawCvPrefill threw unexpectedly — using blank fallback:', prefillErr);
             prefill = buildBlankCvPrefill();
           }
-          const rawName = (cvFile?.name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-          const docName = rawName || (cvData.firstName ? `CV de ${cvData.firstName}` : 'Mon CV importé');
-          const [newCvDoc] = await db.insert(cvGeneratedDocuments).values({
-            userId: newUser.id,
-            templateId: 'tpl-minimalist',
-            name: docName,
-            generatedContent: prefill,
-            generationStatus: 'pending',
-            isReference: true,
-            settings: { tone: 'professional', language: 'fr' },
-          }).returning();
-          console.log(`[CV Registration] CV Studio document created: "${docName}" (_prefillBlankFallback=${!!(prefill as any)._prefillBlankFallback})`);
+          const { nextStudioCvName } = await import("./services/cvNaming");
+          const newCvDoc = await db.transaction(async tx => {
+            const docName = await nextStudioCvName(tx, newUser.id);
+            const [document] = await tx.insert(cvGeneratedDocuments).values({
+              userId: newUser.id,
+              templateId: 'tpl-minimalist',
+              name: docName,
+              generatedContent: prefill,
+              generationStatus: 'pending',
+              isReference: true,
+              settings: { tone: 'professional', language: 'fr' },
+            }).returning();
+            return document;
+          });
+          console.log(`[CV Registration] CV Studio document created (_prefillBlankFallback=${!!(prefill as any)._prefillBlankFallback})`);
 
           // Fire-and-forget: AI-enhance the document in the background so the
           // user sees enriched content when they open /my-cvs. Never blocks the
@@ -2613,24 +2414,19 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     }
   });
 
-  // Get single application
-  app.get("/api/applications/:userId/:applicationId", isAuthenticated, async (req: any, res) => {
+  app.get("/api/applications/:userId/news-companies", isAuthenticated, async (req, res) => {
+    const owner = getUserId(req);
+    if (!owner || owner !== req.params.userId) return res.status(403).json({ error: "Forbidden" });
     try {
-      const authUserId = getUserId(req);
-      const { userId, applicationId } = req.params;
-      if (!authUserId || authUserId !== userId) {
-        return res.status(403).json({ error: "Forbidden" });
-      }
-      const application = await storage.getApplicationForUser(userId, applicationId);
-      if (!application) {
-        return res.status(404).json({ error: "Application not found" });
-      }
-      res.json(application);
+      res.json(await storage.getRecentApplicationCompanies(owner));
     } catch (error) {
-      console.error("Error fetching application:", error);
-      res.status(500).json({ error: "Failed to fetch application" });
+      console.error("Error getting recent application companies:", error);
+      res.status(500).json({ error: "Failed to get recent application companies" });
     }
   });
+
+  // Get single application
+  registerApplicationDetailRoute(app);
 
   // Create application (save to Job Application Management)
   app.post("/api/applications", isAuthenticated, async (req: any, res) => {
@@ -2647,6 +2443,12 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         appliedAt: req.body.appliedAt ? new Date(req.body.appliedAt) : null,
       };
       const validatedApplication = insertApplicationSchema.parse(body);
+      if (validatedApplication.contactId) {
+        const contact = await storage.getContact(validatedApplication.contactId);
+        if (!contact || contact.userId !== userId) {
+          return res.status(403).json({ error: "Contact non autorisé" });
+        }
+      }
       const chromeSave = validatedApplication.source === "chrome_extension" && validatedApplication.jobUrl
         ? await createChromeApplication(validatedApplication) : null;
       if (chromeSave?.reused) return res.json(chromeSave.application);
@@ -2776,6 +2578,12 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       // Ownership check — users may only update their own applications
       if (oldApplication.userId !== authUserId) {
         return res.status(403).json({ error: "Forbidden" });
+      }
+      if (updates.contactId) {
+        const contact = await storage.getContact(updates.contactId);
+        if (!contact || contact.userId !== authUserId) {
+          return res.status(403).json({ error: "Contact non autorisé" });
+        }
       }
 
       const application = await storage.updateApplication(id, updates);
@@ -2925,7 +2733,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       const { role } = req.body;
       const adminUser = (req as any).adminUser;
 
-      if (typeof role !== "string" || !["user", "admin", "moderator", "mentor", "alpha", "beta", "tester"].includes(role)) {
+      if (typeof role !== "string" || !["user", "admin", "moderator", "mentor", "alpha", "beta", "tester", "beta ia"].includes(role)) {
         return res.status(400).json({ error: "Invalid role" });
       }
 
@@ -3055,14 +2863,14 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // ===== OBJECT STORAGE ROUTES =====
   // Reference: blueprint:javascript_object_storage
   
-  // Serve public objects
-  // Strategy: use Replit sidecar signObjectURL (works regardless of IAM/UBLA).
-  // The Replit sidecar at 127.0.0.1:1106 signs GCS URLs on behalf of the app,
-  // bypassing the service-account GET restriction. Falls back to unauthenticated
-  // HTTP (for dev/public buckets) if signing fails.
+  // Serve public objects: bounded public-access probe, then authenticated SDK,
+  // retaining legacy delivery fallbacks and bounded video ranges.
   app.get("/public-objects/:filePath(*)", async (req, res) => {
     const filePath = req.params.filePath as string;
     const objectStorageService = new ObjectStorageService();
+    const timings = publicObjectTimings(!!req.headers.range);
+    res.once("finish", () => timings.finish(res.statusCode, true));
+    res.once("close", () => timings.finish(res.statusCode, res.writableFinished));
     try {
       const searchPaths = objectStorageService.getPublicObjectSearchPaths();
 
@@ -3070,107 +2878,85 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         const fullPath = `${searchPath}/${filePath}`;
         const { bucketName, objectName } = parseObjectPath(fullPath);
 
-        // ── Strategy 1: redirect to the public GCS URL ───────────────────────
-        // If the object is publicly readable (legacy bucket without public access
-        // prevention), redirect lets the browser talk directly to GCS which
-        // natively supports Accept-Ranges / range requests.
-        // Falls through to Strategy 2 when public access prevention is enforced.
         const encodedObject = objectName.split("/").map(encodeURIComponent).join("/");
         const gcsPublicUrl = `https://storage.googleapis.com/${bucketName}/${encodedObject}`;
-        try {
-          const headRes = await fetch(gcsPublicUrl, { method: "HEAD" });
-          if (headRes.ok) {
-            // Publicly accessible — let the browser fetch it directly with range support
-            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-            return res.redirect(302, gcsPublicUrl);
-          }
-        } catch (_headErr) {
-          // Network error checking public URL → fall through to SDK proxy
+        const bucket = objectStorageClient.bucket(bucketName);
+        const file = bucket.file(objectName);
+        const cacheKey = `/${bucketName}/${objectName}`;
+        const resolution = await publicObjectResolutions.resolve(cacheKey, {
+          url: gcsPublicUrl, file, timings, sdkOnly: bucketName === process.env.CMS_ASSETS_BUCKET_ID,
+        });
+        if (res.destroyed) return;
+        if (resolution.mode === "redirect") {
+          res.setHeader("Cache-Control", "public, max-age=30");
+          timings.delivery("redirect");
+          return res.redirect(302, gcsPublicUrl);
         }
-
-        // ── Strategy 2: SDK streaming proxy (private objects) ────────────────
-        // For objects not publicly accessible, proxy via the authenticated SDK.
-        // Uses createReadStream() instead of download() so we never buffer the
-        // full file in RAM, and we forward Accept-Ranges so video can seek.
-        try {
-          const sdkFile = objectStorageClient.bucket(bucketName).file(objectName);
-          const [sdkExists] = await sdkFile.exists();
-          if (sdkExists) {
-            const [meta] = await sdkFile.getMetadata();
-            const contentType = (meta.contentType as string) || "application/octet-stream";
-            const size = meta.size ? Number(meta.size) : undefined;
-
-            // The deployment proxy rejects large, non-range media responses with a
-            // blank 500. Browsers usually ask for ranges, but some start with
-            // `bytes=0-` (or no Range header at all). Serve videos in 8 MB segments
-            // in both cases so the browser can continue requesting the next range.
-            const isVideo = contentType.startsWith("video/");
-            const maxVideoRangeBytes = 8 * 1024 * 1024;
-            const requestedRange = req.headers.range || (isVideo ? "bytes=0-" : undefined);
-            if (requestedRange && size) {
-              const match = requestedRange.match(/bytes=(\d+)-(\d*)/);
-              if (match) {
-                const start = parseInt(match[1], 10);
-                if (start >= size) {
-                  res.setHeader("Content-Range", `bytes */${size}`);
-                  return res.status(416).end();
-                }
-
-                const requestedEnd = match[2] ? parseInt(match[2], 10) : size - 1;
-                const end = Math.min(
-                  isVideo && !match[2]
-                    ? start + maxVideoRangeBytes - 1
-                    : requestedEnd,
-                  size - 1,
-                );
-                const chunkSize = end - start + 1;
-                res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
-                res.setHeader("Accept-Ranges", "bytes");
-                res.setHeader("Content-Length", chunkSize);
-                res.setHeader("Content-Type", contentType);
-                res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-                res.status(206);
-                const readStream = sdkFile.createReadStream({ start, end });
-                readStream.once("error", (streamError) => {
-                  console.error(`[public-objects] Stream failed for ${filePath}:`, streamError);
-                  if (!res.headersSent) {
-                    res.status(502).json({ error: "Unable to stream file" });
-                  } else {
-                    res.destroy(streamError);
-                  }
-                });
-                return readStream.pipe(res);
-              }
-            }
-
-            // Full file stream
-            res.setHeader("Content-Type", contentType);
-            res.setHeader("Accept-Ranges", "bytes");
-            if (size) res.setHeader("Content-Length", size);
-            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-            const readStream = sdkFile.createReadStream();
-            readStream.once("error", (streamError) => {
-              console.error(`[public-objects] Stream failed for ${filePath}:`, streamError);
-              if (!res.headersSent) {
-                res.status(502).json({ error: "Unable to stream file" });
-              } else {
-                res.destroy(streamError);
-              }
+        if (resolution.mode === "sdk") {
+          const meta = resolution.metadata;
+          // Pin the stream to the metadata generation so a replacement cannot
+          // be served with the preceding object's length or range headers.
+          const sdkFile = meta.generation ? bucket.file(objectName, { generation: meta.generation }) : file;
+          const contentType = meta.contentType || "application/octet-stream";
+          const size = meta.size ? Number(meta.size) : undefined;
+          const stream = (options?: { start: number; end: number }) => {
+            const readStream = sdkFile.createReadStream(options);
+            const closeStream = () => { readStream.destroy(); };
+            res.once("close", closeStream);
+            readStream.once("close", () => res.off("close", closeStream));
+            readStream.once("data", () => timings.firstByte());
+            readStream.once("error", (error) => {
+              publicObjectResolutions.invalidate(cacheKey, resolution);
+              console.error(`[public-objects] Stream failed for ${filePath}:`, error);
+              if (res.destroyed) return;
+              if (res.headersSent) return res.destroy(error);
+              for (const header of ["Content-Length", "Content-Range", "Content-Type", "Cache-Control", "Accept-Ranges"])
+                res.removeHeader(header);
+              return res.status(502).json({ error: "Unable to stream file" });
             });
             return readStream.pipe(res);
+          };
+
+          // The deployment proxy rejects large, non-range media responses with a
+          // blank 500. Serve videos in 8 MB segments if the browser starts
+          // without a Range header or requests an open-ended range.
+          const isVideo = contentType.startsWith("video/");
+          const maxVideoRangeBytes = 8 * 1024 * 1024;
+          const requestedRange = req.headers.range || (isVideo ? "bytes=0-" : undefined);
+          const match = requestedRange?.match(/bytes=(\d+)-(\d*)/);
+          let range: { start: number; end: number } | undefined;
+          if (match && size) {
+            const start = Number(match[1]);
+            if (start >= size || (match[2] && Number(match[2]) < start)) {
+              res.setHeader("Content-Range", `bytes */${size}`);
+              return res.status(416).end();
+            }
+
+            const requestedEnd = match[2] ? Number(match[2]) : size - 1;
+            const end = Math.min(isVideo && !match[2] ? start + maxVideoRangeBytes - 1 : requestedEnd, size - 1);
+            range = { start, end };
+            res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+            res.setHeader("Content-Length", end - start + 1);
+            res.status(206);
+            timings.delivery("sdk_range");
+          } else {
+            if (size) res.setHeader("Content-Length", size);
+            timings.delivery("sdk_full");
           }
-        } catch (_sdkErr) {
-          // SDK auth/access failed for this bucket → fall through to legacy strategies
+          res.setHeader("Content-Type", contentType);
+          res.setHeader("Accept-Ranges", "bytes");
+          res.setHeader("Cache-Control", "public, max-age=30");
+          return stream(range);
         }
 
         // ── Strategy 3: sidecar GCS token (legacy) ───────────────────────────
         try {
-          const gcsToken = await getSidecarGCSToken();
+          const gcsToken = await timings.measure("legacy_token", () => getSidecarGCSToken());
           if (gcsToken) {
             const gcsUrl = `https://storage.googleapis.com/download/storage/v1/b/${encodeURIComponent(bucketName)}/o/${encodeURIComponent(objectName)}?alt=media`;
-            const upstream = await fetch(gcsUrl, {
+            const upstream = await timings.measure("legacy_fetch", () => fetch(gcsUrl, {
               headers: { Authorization: `Bearer ${gcsToken}` },
-            });
+            }));
             if (upstream.ok) {
               const ct = upstream.headers.get("content-type") || "application/octet-stream";
               const cl = upstream.headers.get("content-length");
@@ -3178,6 +2964,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
               res.setHeader("Accept-Ranges", "bytes");
               res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
               if (cl) res.setHeader("Content-Length", cl);
+              timings.delivery("legacy");
               return res.send(Buffer.from(await upstream.arrayBuffer()));
             }
           }
@@ -3203,7 +2990,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         try {
           const upstreamHeaders: Record<string, string> = {};
           if (req.headers.range) upstreamHeaders["Range"] = req.headers.range;
-          const upstream = await fetch(imgurUrl, { headers: upstreamHeaders });
+          const upstream = await timings.measure("imgur_fetch", () => fetch(imgurUrl, { headers: upstreamHeaders }));
           if (upstream.ok || upstream.status === 206) {
             const ct = upstream.headers.get("content-type") || "application/octet-stream";
             const cl = upstream.headers.get("content-length");
@@ -3215,17 +3002,23 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
             if (cl) res.setHeader("Content-Length", cl);
             if (cr) res.setHeader("Content-Range", cr);
             res.status(upstream.status);
+            timings.delivery("imgur");
             const { Readable } = await import("stream");
             return (Readable as any).fromWeb(upstream.body).pipe(res);
           }
         } catch (_proxyErr) {
           // Proxy failed (network error etc.) — fall back to a redirect as last resort.
         }
+        timings.delivery("redirect");
         return res.redirect(302, imgurUrl);
       }
 
       return res.status(404).json({ error: "File not found" });
     } catch (error) {
+      if (error instanceof PublicObjectResolutionBusy) {
+        res.setHeader("Retry-After", "1");
+        return res.status(503).json({ error: "Media delivery is busy" });
+      }
       console.error("Error serving public object:", error);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -3305,6 +3098,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
             throw new Error(`GCS PUT ${putResponse.status}: ${await putResponse.text()}`);
           }
 
+          publicObjectResolutions.invalidate(`/${bucketName}/${gcsObjectName}`);
           results.push({ path: cleanPath, status: "uploaded" });
         } catch (err: any) {
           const msg = `error: ${err.message}`;
@@ -3369,6 +3163,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
       await file.save(req.file.buffer, {
         contentType: req.file.mimetype,
       });
+      publicObjectResolutions.invalidate(`/${bucketId}/public/cms/${filename}`);
 
       const { label, tags } = req.body as { label?: string; tags?: string };
       const parsedTags = tags ? JSON.parse(tags) : [];
@@ -3386,19 +3181,15 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     }
   });
 
-  // ── Chunked video upload (bypasses the Replit/GFE 32 MB proxy body limit) ──
-  // Strategy: chunks are accumulated server-side, then written to GCS in one
-  // file.save() call on the last chunk. This avoids createResumableUpload()
-  // which makes an outgoing HTTPS request that fails with "fetch failed" in
-  // some Replit environments.
-  //
-  // Step 1: client POSTs metadata → server creates an in-memory session (no GCS call).
+  // Stage the video locally in bounded chunks, then stream it to storage.
   app.post("/api/admin/cms-assets/video-upload-init", requireAdmin, async (req, res) => {
     try {
       const { originalFilename, fileSize, contentType, label } =
         req.body as { originalFilename: string; fileSize: number; contentType: string; label?: string };
 
-      if (!originalFilename || !fileSize || !contentType) {
+      if (typeof originalFilename !== "string" || !originalFilename.trim() ||
+          typeof contentType !== "string" || !/^video\/[\w.+-]+$/i.test(contentType) ||
+          (label !== undefined && typeof label !== "string")) {
         return res.status(400).json({ error: "originalFilename, fileSize et contentType sont requis" });
       }
 
@@ -3412,188 +3203,108 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         .replace(/[^a-z0-9-_]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 60) || "video";
-      const filename = `${baseName}-${Date.now()}.${ext}`;
-      const objectPath = `public/cms/${filename}`;
-
-      const uploadId = crypto.randomUUID();
-      const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB — matches client VIDEO_CHUNK_SIZE
-
-      videoUploadSessions.set(uploadId, {
+      const uploadId = randomUUID();
+      const filename = `${baseName}-${Date.now()}-${uploadId.slice(0, 8)}.${ext.slice(0, 12) || "mp4"}`;
+      await openVideoUpload(uploadId, {
+        owner: (req as any).adminUser.id,
         bucketId,
-        objectPath,
         filename,
         label: label?.trim() || undefined,
         fileSize,
         contentType,
-        chunks: [],
       });
-
-      // Auto-cleanup after 2 h in case the client abandons mid-upload.
-      setTimeout(() => videoUploadSessions.delete(uploadId), 2 * 3600 * 1000);
-
-      console.log(`[video-upload-init] Session ${uploadId} created for ${filename} (${fileSize} bytes)`);
       res.json({
         uploadId,
         filename,
-        chunkSize: CHUNK_SIZE,
-        totalChunks: Math.ceil(fileSize / CHUNK_SIZE),
+        chunkSize: VIDEO_CHUNK_SIZE,
+        totalChunks: Math.ceil(fileSize / VIDEO_CHUNK_SIZE),
       });
     } catch (e: any) {
+      if (e instanceof VideoRequestError) return res.status(e.status).json({ error: e.message });
       console.error("[video-upload-init]", e);
       res.status(500).json({ error: e.message });
     }
   });
 
-  // Step 2: client POSTs each chunk as multipart (≤25 MB) → server buffers it.
-  // On the last chunk the server assembles all chunks and saves to GCS via
-  // file.save() — the same proven path used for image uploads.
-  app.post(
-    "/api/admin/cms-assets/video-chunk",
-    requireAdmin,
-    wrapMulter(videoChunkUpload.single("chunk")),
-    async (req: any, res) => {
+  app.post("/api/admin/cms-assets/video-chunk", requireAdmin, async (req, res) => {
+    if (activeVideoChunks >= 4) return res.status(503).json({ error: "Trop de fragments en cours d’envoi" });
+    activeVideoChunks++;
+    let directory: string | undefined;
+    try {
+      directory = await createVideoStaging();
+      videoChunkDirectories.set(req, directory);
+      if (req.destroyed) return;
+      const deadline = setTimeout(() => req.destroy(), 2 * 60_000);
       try {
-        const { uploadId, chunkEnd } =
-          req.body as { uploadId: string; chunkStart: string; chunkEnd: string };
-
-        const session = videoUploadSessions.get(uploadId);
-        if (!session) return res.status(404).json({ error: "Session inconnue ou expirée" });
-        if (!req.file) return res.status(400).json({ error: "Pas de chunk reçu" });
-
-        // Accumulate chunk in memory.
-        session.chunks.push(req.file.buffer);
-        const receivedBytes = parseInt(chunkEnd, 10);
-        const isLast = receivedBytes >= session.fileSize;
-
-        if (!isLast) {
-          return res.json({ received: true, uploadedBytes: receivedBytes });
-        }
-
-        // Last chunk: assemble all buffers and save to GCS in one call.
-        let fullBuffer = Buffer.concat(session.chunks);
-        session.chunks = []; // free memory immediately
-
-        // Apply ffmpeg -movflags +faststart for MP4 uploads so the moov atom
-        // is at the start of the file — browsers can then begin playback
-        // immediately without downloading the entire file first.
-        if (session.contentType === "video/mp4" || session.filename.toLowerCase().endsWith(".mp4")) {
-          const tmpIn  = `/tmp/upload-in-${Date.now()}.mp4`;
-          const tmpOut = `/tmp/upload-out-${Date.now()}.mp4`;
-          try {
-            const { writeFileSync, readFileSync, unlinkSync, existsSync } = await import("fs");
-            const { spawn } = await import("child_process");
-            writeFileSync(tmpIn, fullBuffer);
-            await new Promise<void>((resolve, reject) => {
-              const proc = spawn("ffmpeg", ["-y", "-i", tmpIn, "-movflags", "+faststart", "-codec", "copy", tmpOut]);
-              let stderr = "";
-              proc.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
-              proc.on("close", (code: number) => {
-                if (code === 0) resolve();
-                else reject(new Error(`ffmpeg exited ${code}: ${stderr.slice(-400)}`));
-              });
-            });
-            fullBuffer = readFileSync(tmpOut);
-            console.log(`[video-chunk] faststart applied: moov now at offset ${fullBuffer.indexOf(Buffer.from("moov"))} bytes`);
-          } catch (ffErr: any) {
-            // Non-fatal: log and continue with the original buffer
-            console.warn(`[video-chunk] ffmpeg faststart failed, uploading as-is: ${ffErr.message}`);
-          } finally {
-            const { unlinkSync, existsSync } = await import("fs");
-            try { if (existsSync(tmpIn))  unlinkSync(tmpIn);  } catch (_) {}
-            try { if (existsSync(tmpOut)) unlinkSync(tmpOut); } catch (_) {}
+        await new Promise<void>((resolve, reject) => videoChunkUpload(req, res, error => error ? reject(error) : resolve()));
+      } finally { clearTimeout(deadline); }
+      const { uploadId, chunkStart, chunkEnd } = req.body ?? {};
+      if (!req.file || [uploadId, chunkStart, chunkEnd].some(value => typeof value !== "string"))
+        return res.status(400).json({ error: "Fragment ou métadonnées manquants" });
+      const result = await stageVideoChunk({
+        id: uploadId, owner: (req as any).adminUser.id, start: chunkStart, end: chunkEnd,
+        path: req.file.path, size: req.file.size,
+      }, async (session, signal) => {
+        let output = session.input;
+        if (session.contentType === "video/mp4" || session.filename.endsWith(".mp4")) {
+          try { output = await optimizeVideo(session.input, session.directory, signal); }
+          catch (error) {
+            signal.throwIfAborted();
+            console.warn("[video-chunk] Faststart failed; uploading the original:", error);
           }
         }
-
-        const gcsFile = objectStorageClient.bucket(session.bucketId).file(session.objectPath);
-
-        // Retry up to 3 times with exponential backoff (mirrors /api/upload pattern).
-        const MAX_RETRIES = 3;
-        let lastErr: unknown = null;
-        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-          try {
-            // Strategy 2 of /public-objects proxies the stream with range-request
-            // support, so video seeking works even without publicRead ACL.
-            await gcsFile.save(fullBuffer, {
-              contentType: session.contentType,
-            });
-            lastErr = null;
-            break;
-          } catch (saveErr: any) {
-            lastErr = saveErr;
-            console.warn(`[video-chunk] GCS save attempt ${attempt}/${MAX_RETRIES} failed — ${saveErr?.message ?? saveErr}`);
-            if (attempt < MAX_RETRIES) await new Promise(r => setTimeout(r, attempt * 1000));
-          }
-        }
-        if (lastErr) throw lastErr;
-
-        const [asset] = await db.insert(cmsAssets).values({
-          filename: session.filename,
-          label: session.label || null,
-          tags: [],
-        }).returning();
-
-        videoUploadSessions.delete(uploadId);
-        console.log(`[video-chunk] Upload complete: ${session.filename} (${fullBuffer.length} bytes)`);
-        return res.json({ ...asset, url: `/public-objects/cms/${asset.filename}` });
-
-      } catch (e: any) {
-        console.error("[video-chunk]", e);
-        res.status(500).json({ error: e.message });
+        const objectPath = `public/cms/${session.filename}`;
+        const file = objectStorageClient.bucket(session.bucketId).file(objectPath);
+        await uploadStagedVideo(file, output, session.contentType, signal);
+        publicObjectResolutions.invalidate(`/${session.bucketId}/${objectPath}`);
+        return { filename: session.filename, label: session.label || null };
+      });
+      if ("received" in result) {
+        if (!res.destroyed) return res.json(result);
+      } else {
+        const [asset] = await db.insert(cmsAssets).values({ ...result, tags: [] }).returning();
+        if (!res.destroyed) return res.json({ ...asset, url: `/public-objects/cms/${asset.filename}` });
       }
+    } catch (e: any) {
+      if (res.destroyed) return;
+      if (e instanceof VideoRequestError) return res.status(e.status).json({ error: e.message });
+      if (e instanceof multer.MulterError)
+        return res.status(e.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: e.message });
+      console.error("[video-chunk]", e);
+      return res.status(500).json({ error: e.message });
+    } finally {
+      videoChunkDirectories.delete(req);
+      if (directory) await removeVideoStaging(directory);
+      activeVideoChunks--;
     }
-  );
+  });
 
-  // Re-process an existing CMS video: applies ffmpeg -movflags +faststart (moves moov atom
-  // to the start of the file so browsers can play without downloading the whole file first)
-  // and re-saves with publicRead ACL so /public-objects can serve it via direct GCS redirect.
+  // Reprocess in the same bounded queue as new uploads.
   app.post("/api/admin/cms-assets/faststart/:filename(*)", requireAdmin, async (req, res) => {
     const { filename } = req.params;
     if (!filename) return res.status(400).json({ error: "filename required" });
 
-    const os = new ObjectStorageService();
-    const bucketId = os.getCmsBucketId();
-    if (!bucketId) return res.status(500).json({ error: "CMS bucket not configured" });
-
-    const objectPath = `public/cms/${filename}`;
-    const gcsFile = objectStorageClient.bucket(bucketId).file(objectPath);
-
-    // Respond immediately — the GCS download + re-upload can take several minutes
-    // for large files (50 MB+). Processing happens in the background; check server
-    // logs for "[faststart] Done" or "[faststart] ERROR" to confirm completion.
-    res.json({ accepted: true, filename, message: "Processing in background — check logs for completion" });
-
-    const tmpIn  = `/tmp/faststart-in-${Date.now()}.mp4`;
-    const tmpOut = `/tmp/faststart-out-${Date.now()}.mp4`;
-    (async () => {
-      try {
-        console.log(`[faststart] Downloading ${objectPath} from GCS…`);
-        await gcsFile.download({ destination: tmpIn });
-
-        console.log(`[faststart] Running ffmpeg faststart on ${filename}…`);
-        await new Promise<void>((resolve, reject) => {
-          const { spawn } = require("child_process");
-          const proc = spawn("ffmpeg", ["-y", "-i", tmpIn, "-movflags", "+faststart", "-codec", "copy", tmpOut]);
-          let stderr = "";
-          proc.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
-          proc.on("close", (code: number) => {
-            if (code === 0) resolve();
-            else reject(new Error(`ffmpeg exited ${code}: ${stderr.slice(-400)}`));
-          });
-        });
-
-        const { readFileSync } = await import("fs");
-        const processed = readFileSync(tmpOut);
-        console.log(`[faststart] Re-uploading ${filename} (${processed.length} bytes)…`);
-        await gcsFile.save(processed, { contentType: "video/mp4" });
-        console.log(`[faststart] Done: ${filename} (${processed.length} bytes)`);
-      } catch (e: any) {
-        console.error(`[faststart] ERROR processing ${filename}:`, e.message);
-      } finally {
-        const { unlinkSync, existsSync } = await import("fs");
-        try { if (existsSync(tmpIn))  unlinkSync(tmpIn);  } catch (_) {}
-        try { if (existsSync(tmpOut)) unlinkSync(tmpOut); } catch (_) {}
-      }
-    })();
+    try {
+      const bucketId = new ObjectStorageService().getCmsBucketId();
+      const objectPath = `public/cms/${filename}`;
+      const file = objectStorageClient.bucket(bucketId).file(objectPath);
+      void enqueueVideoProcessing(async signal => {
+        const directory = await createVideoStaging();
+        try {
+          const input = path.join(directory, "input");
+          await downloadStagedVideo(file, input, signal);
+          const output = await optimizeVideo(input, directory, signal);
+          await uploadStagedVideo(file, output, "video/mp4", signal);
+          publicObjectResolutions.invalidate(`/${bucketId}/${objectPath}`);
+          console.log(`[faststart] Done: ${filename}`);
+        } finally { await removeVideoStaging(directory); }
+      }).catch(error => console.error(`[faststart] ERROR processing ${filename}:`, error));
+      return res.json({ accepted: true, filename, message: "Processing in background — check logs for completion" });
+    } catch (e: any) {
+      if (e instanceof VideoRequestError) return res.status(e.status).json({ error: e.message });
+      console.error("[faststart]", e);
+      return res.status(500).json({ error: e.message });
+    }
   });
 
   app.put("/api/admin/cms-assets/:id", requireAdmin, async (req, res) => {
@@ -4093,6 +3804,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Usage: POST https://your-app.replit.app/api/cron/run-sync
   // Header: x-cron-secret: <your CRON_SECRET value>
   // ----------------------------------------------------------------------------
+  registerProjectionMaintenanceRoutes(app);
   // Helper to validate cron secret
   const validateCronSecret = (req: any, res: any): boolean => {
     const cronSecret = process.env.CRON_SECRET;
@@ -4157,7 +3869,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 1 complete: ${result.inserted} new jobs (${duration}s)`);
       })
       .catch(error => {
-        console.error("[Cron API] Phase 1 error:", error.message);
+        console.error("[Cron API] Phase 1 error:", summarizePoolError(error));
       });
   });
 
@@ -4533,7 +4245,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 2 complete: ${result.inserted} new jobs (${duration}s)`);
       })
       .catch(error => {
-        console.error("[Cron API] Phase 2 error:", error.message);
+        console.error("[Cron API] Phase 2 error:", summarizePoolError(error));
       });
   });
 
@@ -4648,7 +4360,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 3 complete: ${totalInserted} new jobs (${duration}s)`);
       } catch (error: any) {
         poolError(error);
-        console.error("[Cron API] Phase 3 error:", error.message);
+        console.error("[Cron API] Phase 3 error:", summarizePoolError(error));
       }
     }).catch(error => console.error('[Cron API] Cycle phase3:', error));
   });
@@ -4688,7 +4400,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 4 complete: ${matchResult.totalJobsSaved} jobs matched, ${backfillResult} ISCO backfilled (${duration}s)`);
       } catch (error: any) {
         poolError(error);
-        console.error("[Cron API] Phase 4 error:", error.message);
+        console.error("[Cron API] Phase 4 error:", summarizePoolError(error));
       }
     }).catch(error => console.error('[Cron API] Cycle phase4:', error));
   });
@@ -4734,7 +4446,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 1 complete: ${result.inserted} new jobs (${duration}s)`);
       })
       .catch(error => {
-        console.error("[Cron API] Phase 1 error:", error.message);
+        console.error("[Cron API] Phase 1 error:", summarizePoolError(error));
       });
   });
 
@@ -4754,7 +4466,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 2 complete: ${result.inserted} new jobs (${duration}s)`);
       })
       .catch(error => {
-        console.error("[Cron API] Phase 2 error:", error.message);
+        console.error("[Cron API] Phase 2 error:", summarizePoolError(error));
       });
   });
 
@@ -4778,7 +4490,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 3 complete: ${totalInserted} new jobs (${duration}s)`);
       } catch (error: any) {
         poolError(error);
-        console.error("[Cron API] Phase 3 error:", error.message);
+        console.error("[Cron API] Phase 3 error:", summarizePoolError(error));
       }
     }).catch(error => console.error('[Cron API] Cycle phase3:', error));
   });
@@ -4801,7 +4513,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 4 complete: maintenance + matching done (${duration}s)`);
       } catch (error: any) {
         poolError(error);
-        console.error("[Cron API] Phase 4 error:", error.message);
+        console.error("[Cron API] Phase 4 error:", summarizePoolError(error));
       }
     }).catch(error => console.error('[Cron API] Cycle phase4:', error));
   });
@@ -4824,7 +4536,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 5 complete: ${totalInserted} new jobs (Cadremploi=${cadrResult.inserted}, HelloWork=${helloResult.inserted}) (${duration}s)`);
       } catch (error: any) {
         poolError(error);
-        console.error("[Cron API] Phase 5 error:", error.message);
+        console.error("[Cron API] Phase 5 error:", summarizePoolError(error));
       }
     }).catch(error => console.error('[Cron API] Cycle phase5:', error));
   });
@@ -4858,7 +4570,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 6 complete: ${totalInserted} new jobs (WTTJ=${wttjResult.inserted}, Career Pages=${careerResult.inserted}, Recruitment Firms=${recruitmentResult.saved}) (${duration}s)`);
       } catch (error: any) {
         poolError(error);
-        console.error("[Cron API] Phase 6 error:", error.message);
+        console.error("[Cron API] Phase 6 error:", summarizePoolError(error));
       }
     }).catch(error => console.error('[Cron API] Cycle phase6:', error));
   });
@@ -4889,7 +4601,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
         console.log(`[Cron API] Phase 7 complete: ${totalInserted} new jobs (Indeed=${indeedResult.inserted}, Monster=${monsterResult.inserted}, Jooble=${joobleResult.inserted}) (${duration}s)`);
       } catch (error: any) {
         poolError(error);
-        console.error("[Cron API] Phase 7 error:", error.message);
+        console.error("[Cron API] Phase 7 error:", summarizePoolError(error));
       }
     }).catch(error => console.error('[Cron API] Cycle phase7:', error));
   });
@@ -5638,85 +5350,12 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   registerApplicationRoutes(app);
   registerExtensionJobRoutes(app);
   registerCvStudioRoutes(app);
+  registerCvStudio2Routes(app);
   registerCvLeadRoutes(app);
   registerLinkedinLeadRoutes(app);
   registerSalaryLeadRoutes(app);
   registerRiasecLeadRoutes(app);
   await startupPhase("automation_routes", () => registerAutomationAdminRoutes(app));
-
-  // ── PostHog reverse proxy ──────────────────────────────────────────────────
-  // Routes requests through our domain to avoid ad-blocker interference.
-  // /ingest/static/* → eu-assets.i.posthog.com/static/*
-  // /ingest/*        → eu.i.posthog.com/*
-  function posthogProxy(targetHost: string) {
-    return (req: any, res: any) => {
-      const targetPath = req.originalUrl.replace(/^\/ingest/, "") || "/";
-      // Allowlist only the headers PostHog actually needs — never forward
-      // session cookies, authorization tokens or internal headers.
-      const allowedHeaders: Record<string, string> = { host: targetHost };
-      for (const key of ['content-type', 'user-agent', 'accept', 'accept-encoding', 'accept-language'] as const) {
-        const val = req.headers[key];
-        if (val) allowedHeaders[key] = Array.isArray(val) ? val[0] : val;
-      }
-
-      // Express body-parser may have already consumed the request stream for
-      // JSON routes (e.g. /decide/, /e/). Re-serialise req.body in that case so
-      // PostHog receives the full payload. For binary/text blobs (/s/ recordings)
-      // the body-parser doesn't touch them, so we pipe the raw stream directly.
-      const bodyBuffer: Buffer | null = (() => {
-        if (req.body === undefined || req.body === null) return null;
-        if (Buffer.isBuffer(req.body)) return req.body;
-        const str = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
-        return Buffer.from(str, 'utf-8');
-      })();
-
-      if (bodyBuffer) {
-        allowedHeaders['content-length'] = String(bodyBuffer.length);
-      }
-
-      const proxyReq = httpsRequest(
-        {
-          hostname: targetHost,
-          path: targetPath,
-          method: req.method,
-          headers: allowedHeaders,
-        },
-        (phRes) => {
-          // Forward only safe, analytics-relevant response headers.
-          // Never reflect Set-Cookie, authorization, or other sensitive
-          // headers from the third-party PostHog service back to the browser,
-          // as they could influence first-party session state.
-          const SAFE_RESPONSE_HEADERS = new Set([
-            'content-type', 'content-length', 'content-encoding',
-            'cache-control', 'expires', 'vary', 'access-control-allow-origin',
-            'access-control-allow-methods', 'access-control-allow-headers',
-          ]);
-          const safeHeaders: Record<string, string | string[]> = {};
-          for (const [k, v] of Object.entries(phRes.headers)) {
-            if (SAFE_RESPONSE_HEADERS.has(k.toLowerCase()) && v !== undefined) {
-              safeHeaders[k] = v as string | string[];
-            }
-          }
-          res.writeHead(phRes.statusCode || 200, safeHeaders);
-          phRes.pipe(res);
-        }
-      );
-      proxyReq.on("error", () => res.sendStatus(502));
-      if (bodyBuffer) {
-        proxyReq.write(bodyBuffer);
-        proxyReq.end();
-      } else {
-        req.pipe(proxyReq);
-      }
-    };
-  }
-  // Register /ingest/static BEFORE /ingest so the more specific path matches first
-  app.use("/ingest/static", posthogProxy("eu-assets.i.posthog.com"));
-  app.use("/ingest", (req, res, next) => {
-    if (isPreviewAnalyticsRequest(req)) return void res.status(204).end();
-    next();
-  });
-  app.use("/ingest", posthogProxy("eu.i.posthog.com"));
 
   // ── LES CERCLES ────────────────────────────────────────────────────────────
   {
@@ -6285,22 +5924,24 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // tags so social bots and AI crawlers see meaningful HTML.
 
   for (const page of PUBLIC_PAGE_META) {
-    const initialBodyHtml = page.initialBody === "cv-analysis" ? cvAnalysisInitialHtml()
-      : page.initialBody === "linkedin-analysis" ? linkedinAnalysisInitialHtml()
-      : page.initialBody === "salary-estimate" ? salaryEstimateInitialHtml()
-      : page.initialBody === "riasec-test" ? riasecTestInitialHtml() : undefined;
     app.get(page.path, async (req, res, next) => {
       try {
+        const language = req.query.lng === "en" ? "en" : "fr";
+        const initialBodyHtml = page.initialBody === "cv-analysis" ? cvAnalysisInitialHtml(language)
+          : page.initialBody === "linkedin-analysis" ? linkedinAnalysisInitialHtml(language)
+          : page.initialBody === "salary-estimate" ? salaryEstimateInitialHtml()
+          : page.initialBody === "riasec-test" ? riasecTestInitialHtml(language) : undefined;
         const html = await buildSeoHtml({
-          title: page.title,
-          description: page.description,
+          language,
+          title: publicInterfaceText(page.title, language),
+          description: publicInterfaceText(page.description, language),
           canonical: page.canonical,
-          h1: page.h1,
+          h1: page.h1 ? publicInterfaceText(page.h1, language) : undefined,
           noindex: page.noindex,
           ogImage: page.ogImage,
           suppressKeywords: page.suppressKeywords,
           initialBodyHtml,
-          jsonLd: page.jsonLd ?? (page.featureName ? {
+          jsonLd: publicInterfaceSchema(page.jsonLd ?? (page.featureName ? {
             "@context": "https://schema.org",
             "@graph": [
               {
@@ -6319,7 +5960,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
                 ],
               },
             ],
-          } : undefined),
+          } : undefined), language),
         });
         res.set("Content-Type", "text/html").send(html);
       } catch {
@@ -6402,7 +6043,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // ── 301 redirect: UUID-based /emploi/o/{uuid} → slug-based /emploi/o/{slug} ─
   // If the path token looks like a bare UUID, redirect permanently to either the
-  // canonical slug URL or the live job board when the offer is gone. Registered
+  // canonical slug URL. Retired/unknown offers keep their lifecycle decision. Registered
   // last so all API routes take priority. Falls through for slug URLs and lookup
   // errors so the SPA can handle those requests normally.
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -6410,14 +6051,10 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
     const { token } = req.params;
     if (!UUID_RE.test(token)) { next(); return; }
     try {
-      const { publicJobSearchService } = await import("./services/publicJobSearchService");
-      const job = await publicJobSearchService.getJobById(token);
+      const { requestJobLookup } = await import("./services/requestJobLookup");
+      const job = await requestJobLookup(req, token);
       if (job && job.isActive && job.slug && job.slug !== token) {
-        res.redirect(301, `/emploi/o/${job.slug}`);
-        return;
-      }
-      if (!job || !job.isActive) {
-        res.redirect(301, 'https://rebond.pro/emploi');
+        res.redirect(301, `/emploi/o/${job.slug}${req.query.v4 === "1" ? "?v4=1" : req.query.v4 === "0" ? "?v4=0" : ""}`);
         return;
       }
     } catch {

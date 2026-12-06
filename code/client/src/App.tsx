@@ -1,6 +1,10 @@
 import { AnalysisQuotaPaywall } from "@/components/AnalysisQuota";
 import { useState, useEffect, useRef, Component, lazy, Suspense } from "react";
-import type { ErrorInfo, ReactNode } from "react";
+import type { CSSProperties, ErrorInfo, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { PromotionBanner } from "@/components/promotion/PromotionBanner";
+import { usePresentedPromotion, usePromotionOverlay } from "@/lib/promotionDisplay";
+import { promotionRouteBlocked } from "@shared/promotionPresentation";
 import { Switch, Route, useLocation, useSearch } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -9,6 +13,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/hooks/use-theme";
 import "@/lib/i18n";
+import { InterfaceText } from "@/lib/use-interface-text";
 import { useAuth } from "@/hooks/useAuth";
 import { useLandscapePhone } from "@/hooks/use-landscape-phone";
 import { identifyUser, capture, captureAccountCreated, capturePageview, updateCommercialPerson } from "@/lib/posthog";
@@ -16,14 +21,17 @@ import { useCsrfToken } from "@/hooks/use-csrf-token";
 import { HelmetProvider } from "react-helmet-async";
 import { useWorkflowNotifications } from "@/hooks/use-workflow-notifications";
 import WaitlistModal from "@/components/WaitlistModal";
-import { hasPendingCheckoutIntent, resumeCheckoutAfterAuth } from "@/components/PricingPlans";
+import { clearCheckoutIntent, hasPendingCheckoutIntent, resumeCheckoutAfterAuth } from "@/components/PricingPlans";
 import homepageHeroUrl from "@assets/Hero_1774465812932.webp";
 import type { CvSignupSeed } from "@/types/cvSignup";
 import { isSignupPersonaQuestionPending as hasPendingSignupPersonaQuestion } from "@shared/signupJourney";
 import { authReturnPath, authRouteLocation } from "@/lib/authNavigation";
 import { useBrowserLocation } from "wouter/use-browser-location";
 import { MemberRouter } from "@/lib/memberRouter";
-import { appPath, isAppPath, isLegacyMemberPath } from "@shared/appPaths";
+import { ReplayPrivacyBoundary } from "@/lib/replayPrivacy";
+import { appPath, isAppPath, isLegacyMemberPath, logicalAppPath, pricingRedirectPath } from "@shared/appPaths";
+import { legacyRebondAlias } from "@shared/rebondLaunchRouting";
+import { isRebondV2EligibleRole } from "@shared/rebondIaV2";
 import AuthTransition from "@/components/AuthTransition";
 import { Redirect } from "@/components/RouteRedirect";
 import {
@@ -33,7 +41,7 @@ import {
   type PublicRouteContext,
   type PublicSession,
 } from "@/lib/publicRoutes";
-import { signupCompletionPath } from "@shared/signupJourney";
+import { hasCompletedMemberSignup, signupCompletionPath } from "@shared/signupJourney";
 import {
   clearLinkedinLeadLoadingProfile,
   clearLinkedinLeadPreview,
@@ -43,6 +51,7 @@ import {
   linkedinResumePath,
   LINKEDIN_PROFILE_PATH,
 } from "@/lib/linkedinLeadJourney";
+import { pendingRiasecUnlock, riasecIdentityKey } from "@/lib/riasecLeadJourney";
 
 // Private navigation (including agenda/search panels) is not needed to paint
 // the public homepage. Its own boundaries keep route content mounted while
@@ -57,6 +66,7 @@ const AdminPlanTestBanner = lazy(() => import("@/components/AdminPlanTestBanner"
 
 const loadSignUpModal = () => import("@/components/SignUpModal");
 const SignUpModal = lazy(loadSignUpModal);
+const SignupPersonaEntry = lazy(() => import("@/pages/SignupPersona"));
 const loadBetaLanding = () => import("@/pages/BetaLanding");
 const OffboardingPage = lazy(() => import("@/pages/OffboardingPage"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
@@ -94,6 +104,7 @@ const Actions = lazy(() => import("@/pages/Actions"));
 const Profile = lazy(() => import("@/pages/Profile"));
 const MyProgram = lazy(() => import("@/pages/MyProgram"));
 const RebondIA = lazy(() => import("@/pages/RebondIA"));
+const CvCoachPage = lazy(() => import("@/pages/CvCoachPage"));
 const RebondIAV2 = lazy(() => import("@/pages/RebondIAV2"));
 const Referrals = lazy(() => import("@/pages/Referrals"));
 const AdminMicrolearning = lazy(() => import("@/pages/AdminMicrolearning"));
@@ -118,7 +129,9 @@ const AdminJobSearchEvidence = lazy(() => import("@/pages/AdminJobSearchEvidence
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const AdminBootcamps = lazy(() => import("@/pages/admin/AdminBootcamps"));
 const AdminActivation = lazy(() => import("@/pages/admin/AdminActivation"));
+const AdminPromotions = lazy(() => import("@/pages/admin/AdminPromotions"));
 const AdminUserJourneys = lazy(() => import("@/pages/admin/AdminUserJourneys"));
+const AdminPrompts = lazy(() => import("@/pages/admin/AdminPrompts"));
 const AdminModuleFeedback = lazy(() => import("@/pages/admin/AdminModuleFeedback"));
 const AdminGoogleReviews = lazy(() => import("@/pages/admin/AdminGoogleReviews"));
 const AdminHelpGuide = lazy(() => import("@/pages/AdminHelpGuide"));
@@ -142,7 +155,7 @@ const MentorDiscovery = lazy(() => import("@/pages/MentorDiscovery"));
 const MenteeProfilePage = lazy(() => import("@/pages/MenteeProfilePage"));
 const MyCercle = lazy(() => import("@/pages/MyCercle"));
 const CvStudio = lazy(() => import("@/pages/CvStudio"));
-const CvCoachPage = lazy(() => import("@/pages/CvCoachPage"));
+const CvStudioEntry = lazy(() => import("@/pages/CvStudioEntry"));
 const MyCvs = lazy(() => import("@/pages/MyCvs"));
 const Candidature = lazy(() => import("@/pages/Candidature"));
 const PublicJobAction = lazy(() => import("@/pages/PublicJobAction"));
@@ -157,7 +170,11 @@ const TRIAL_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function ProtectedSignInRedirect() {
-  return <Redirect to={authRouteLocation("/signin", authReturnPath())} />;
+  const { pathname, search, hash } = window.location;
+  const logical = logicalAppPath(pathname);
+  // An embedded next/returnTo belongs to the old screen, not to sign-in.
+  const destination = legacyRebondAlias(logical) ? appPath(`${logical}${search}${hash}`) : authReturnPath();
+  return <Redirect to={authRouteLocation("/signin", destination)} />;
 }
 
 // Scroll to top on forward navigation, preserve scroll on back/forward.
@@ -286,12 +303,7 @@ function Router() {
       sessionStorage.getItem("newlyRegistered") === "true",
       sessionStorage.getItem("signupFlow"),
     );
-  // A prior account's browser flag cannot mark a newly created account as
-  // onboarded while its signup persona question is still pending.
-  const hasCompletedOnboarding = !!(
-    (user as any)?.hasCompletedOnboarding ||
-    (!signupPersonaQuestionPending && localStorage.getItem("hasSeenOnboarding") === "true")
-  );
+  const hasCompletedOnboarding = hasCompletedMemberSignup(user);
   
   // Check if user has ever registered (stored in localStorage after first successful registration)
   const hasAccount = localStorage.getItem("hasAccount") === "true";
@@ -301,6 +313,7 @@ function Router() {
   const isLessonRoute = location.startsWith('/learn/');
   const isFeatureMarketingRoute = location === '/fonctionnalites' || location.startsWith('/fonctionnalites/');
   const isLinkedinLeadRoute = !isAppPath(physicalLocation) && (location === LINKEDIN_LEAD_PATH || location.startsWith(`${LINKEDIN_LEAD_PATH}/`));
+  const isRiasecLeadRoute = location === "/test-riasec" || location.startsWith("/test-riasec/");
   
   // Determine visit state
   const getVisitState = (): VisitState => {
@@ -348,6 +361,9 @@ function Router() {
     const u = user as any;
     identifyUser({
       id: u.id,
+      email: u.email,
+      firstName: u.firstName,
+      lastName: u.lastName,
       role: u.role,
       analyticsInternal: u.analyticsInternal,
       createdAt: u.createdAt,
@@ -375,16 +391,33 @@ function Router() {
     if (location !== "/analyse-cv") setLocation("/analyse-cv");
   }, [isLoading, isAuthenticated, location, setLocation]);
 
-  // Restore the exact LinkedIn report after OAuth. Do not interrupt mentor,
+  // Restore the exact LinkedIn report after authentication. Do not interrupt mentor,
   // signup-persona, or offboarding flows; those routes own their own steps.
   useEffect(() => {
     if (isLoading || !isAuthenticated || isMentor || location.startsWith("/mentor/")) return;
+    if (signupPersonaQuestionPending || showSignupPersonaQuestion) return;
     if (location === "/signup-persona" || location.startsWith("/offboarding")) return;
     const pendingId = sessionStorage.getItem(LINKEDIN_LEAD_PENDING_KEY);
     if (!pendingId) return;
     const destination = linkedinResumePath(pendingId, window.location.pathname, window.location.search);
     if (`${window.location.pathname}${window.location.search}` !== destination) setLocation(destination, { replace: true });
-  }, [isLoading, isAuthenticated, isMentor, location, setLocation]);
+  }, [isLoading, isAuthenticated, isMentor, location, setLocation, signupPersonaQuestionPending, showSignupPersonaQuestion]);
+
+  // Keep the opaque RIASEC result ID through LinkedIn authentication.
+  // The result page performs the account-checked claim; this only restores its route.
+  const restoredRiasecReturn = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isAuthenticated) { restoredRiasecReturn.current = null; return; }
+    if (isLoading || isMentor || location === "/signup-persona" || location.startsWith("/offboarding")) return;
+    let pendingId = "";
+    pendingId = pendingRiasecUnlock(riasecIdentityKey((user as any)?.id)) || "";
+    if (!pendingId) return;
+    const returnKey = `${(user as any)?.id}:${pendingId}`;
+    if (restoredRiasecReturn.current === returnKey) return;
+    restoredRiasecReturn.current = returnKey;
+    const target = `/test-riasec/resultat/${encodeURIComponent(pendingId)}`;
+    if (location !== target) setLocation(target, { replace: true });
+  }, [isLoading, isAuthenticated, (user as any)?.id, isMentor, location, setLocation]);
 
   // Subscription status query — gated on auth to avoid 401s for guests
   const { data: subscription } = useQuery<SubscriptionStatus>({
@@ -465,8 +498,9 @@ function Router() {
   // This runs before onboarding redirects so the user's subscription intent wins.
   useEffect(() => {
     if (isLoading || !isAuthenticated || !hasPendingCheckoutIntent()) return;
+    if (isMentor) { clearCheckoutIntent(); return; }
     resumeCheckoutAfterAuth();
-  }, [isLoading, isAuthenticated]);
+  }, [isLoading, isAuthenticated, isMentor]);
 
   // Only fire signup events when the OAuth callback's server-issued marker is
   // present. Persist it once first so other URL-cleanup effects cannot consume it.
@@ -570,10 +604,9 @@ function Router() {
     if (isLoading || !isAuthenticated || !user || isMentor || location.startsWith("/mentor/")) return;
     if (hasPendingCheckoutIntent()) return;
     if (signupPersonaQuestionPending) return;
-    if (isAdminRoute || isLessonRoute || isFeatureMarketingRoute || isLinkedinLeadRoute || location === "/signup-persona" || physicalLocation === "/") return;
+    if (isAdminRoute || isLessonRoute || isFeatureMarketingRoute || isLinkedinLeadRoute || isRiasecLeadRoute || location === "/signup-persona" || physicalLocation === "/") return;
     if (location === "/analyse-cv" || location === "/analyse") return;
     if (location === "/estimation-salaire" || location.startsWith("/estimation-salaire/")) return;
-    if (location === "/test-riasec" || location.startsWith("/test-riasec/")) return;
     if (location === "/mentor" || location === "/mentor/login") return;
     // Only for users who have completed onboarding (i.e. are on the platform proper)
     if (!hasCompletedOnboarding) return;
@@ -586,7 +619,7 @@ function Router() {
     // Persona "delphine" hosts the AI voice-chat diagnostic that determines
     // the actual persona (eugene/etienne/mixte) and routes accordingly.
     setLocation("/offboarding?persona=delphine");
-  }, [isLoading, isAuthenticated, user, hasCompletedOnboarding, signupPersonaQuestionPending, isAdminRoute, isLessonRoute, isFeatureMarketingRoute, isLinkedinLeadRoute, location, physicalLocation]);
+  }, [isLoading, isAuthenticated, user, hasCompletedOnboarding, signupPersonaQuestionPending, isAdminRoute, isLessonRoute, isFeatureMarketingRoute, isLinkedinLeadRoute, isRiasecLeadRoute, location, physicalLocation]);
   
   // Show loading state while location is initializing (prevents blank page on Chrome PC)
   if (!locationReady) {
@@ -594,7 +627,7 @@ function Router() {
       <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Chargement...</p>
+          <p className="text-muted-foreground"><InterfaceText>Chargement...</InterfaceText></p>
         </div>
       </div>
     );
@@ -733,13 +766,18 @@ function Router() {
       <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Chargement...</p>
+          <p className="text-muted-foreground"><InterfaceText>Chargement...</InterfaceText></p>
         </div>
       </div>
     );
   }
 
   // For unauthenticated users (first visit or returning), show marketing page with appropriate overlays
+  const pricingRedirect = !isLoading && pricingRedirectPath(
+    `${physicalLocation}${window.location.search}${window.location.hash}`, isAuthenticated && !isMentor,
+  );
+  if (pricingRedirect) return <Redirect to={pricingRedirect} />;
+
   if (!isLoading && !isAuthenticated && isAppPath(physicalLocation)) {
     return <ProtectedSignInRedirect />;
   }
@@ -782,6 +820,7 @@ function Router() {
           <Route path="/community/:id?"><ProtectedSignInRedirect /></Route>
           <Route path="/cercles"><ProtectedSignInRedirect /></Route>
           <Route path="/rebond-ia"><ProtectedSignInRedirect /></Route>
+          <Route path="/application-agent"><ProtectedSignInRedirect /></Route>
           <Route path="/rebond-ia-v2"><ProtectedSignInRedirect /></Route>
           <Route path="/cv-studio"><ProtectedSignInRedirect /></Route>
           <Route path="/my-program"><ProtectedSignInRedirect /></Route>
@@ -795,7 +834,7 @@ function Router() {
           onClose={() => setShowWaitlistModal(false)}
           source="website"
         />
-        {showSignupModal && <SignUpModal
+        {showSignupModal && <ReplayPrivacyBoundary style={{ display: "contents" }}><SignUpModal
           open={showSignupModal}
           showPersonaQuestion={showSignupPersonaQuestion}
           onPersonaComplete={handleSignupPersonaComplete}
@@ -813,7 +852,7 @@ function Router() {
             setShowSignupModal(false);
             handleOpenLogin();
           }}
-        />}
+        /></ReplayPrivacyBoundary>}
       </>
     );
   }
@@ -846,14 +885,15 @@ function Router() {
     );
   }
 
-  // Authenticated but hasn't completed onboarding - show marketing with onboarding
+  // Pending signup: public pages remain readable, but private entry resumes
+  // the existing persona question rather than stranding the account on marketing.
   if (isAuthenticated && !hasCompletedOnboarding && !isAdminRoute && !isLessonRoute) {
     return (
       <>
         <Switch>
           {renderPublicRoutes(publicRouteContext("onboarding"))}
           <Route path="/profile">{() => new URLSearchParams(window.location.search).get("tab") === "linkedin"
-            ? <Profile /> : <NotFound />}</Route>
+            ? <Profile /> : <SignupPersonaEntry />}</Route>
           <Route path="/learn/:masterclassSlug/:classSlug/module/:moduleSlug">
             {(params) => <Redirect to={`/learn/${params!.masterclassSlug}/${params!.classSlug}/${params!.moduleSlug}`} />}
           </Route>
@@ -862,16 +902,9 @@ function Router() {
             {(params) => <ClassRedirect masterclassSlug={params.masterclassSlug} classSlug={params.classSlug} />}
           </Route>
           <Route path="/learn/:masterclassSlug" component={MasterclassRedirect} />
-          {/* Routes privées — rediriger vers / (onboarding) si pas encore complété */}
-          <Route path="/job-recommendations">{() => <Redirect to="/" />}</Route>
-          <Route path="/jobs/:slug?">{() => <Redirect to="/" />}</Route>
-          <Route path="/contacts">{() => <Redirect to="/" />}</Route>
-          <Route path="/interviews">{() => <Redirect to="/" />}</Route>
-          <Route path="/network">{() => <Redirect to="/" />}</Route>
-          <Route path="/business">{() => <Redirect to="/" />}</Route>
-          <Route path="/dashboard">{() => <Redirect to="/" />}</Route>
-          <Route path="/rebond-ia-v2">{() => <Redirect to="/" />}</Route>
-          <Route component={NotFound} />
+          {/* Keep the requested private destination through the actual save. */}
+          <Route>{() => isLegacyMemberPath(location)
+            ? <SignupPersonaEntry /> : <NotFound />}</Route>
         </Switch>
         {showSignupModal && (
           <Suspense fallback={null}>
@@ -896,7 +929,7 @@ function Router() {
       <Route path="/my-program" component={MyProgram} />
       <Route path="/resielience">{() => <Redirect to="/my-program?tab=equilibre" />}</Route>
       <Route path="/wellbeing" component={Wellbeing} />
-      <Route path="/rebond-ia" component={Dashboard} />
+      <Route path="/rebond-ia">{() => null}</Route>
       <Route path="/rebond-ia-v2">{() => null}</Route>
       <Route path="/test-learning" component={TestLearning} />
       {/* Redirect /module/ URLs to the new LessonViewer URL format */}
@@ -929,10 +962,11 @@ function Router() {
           (it stays hidden behind the overlay), mirroring the /rebond-ia pattern. */}
       <Route path="/cv-studio" component={Dashboard} />
       <Route path="/my-cvs" component={MyCvs} />
-      <Route path="/application-agent" component={Dashboard} />
+      <Route path="/application-agent">{() => null}</Route>
       <Route path="/email-accounts" component={EmailAccounts} />
       <Route path="/help-guide" component={HelpGuidePage} />
       <Route path="/admin" component={AdminDashboard} />
+      <Route path="/admin/prompts" component={AdminPrompts} />
       <Route path="/admin/microlearning" component={AdminMicrolearning} />
       <Route path="/admin/wellbeing" component={AdminWellbeing} />
       <Route path="/admin/onboarding" component={AdminOnboarding} />
@@ -965,6 +999,7 @@ function Router() {
       <Route path="/admin/cv-enrichments" component={AdminCvEnrichments} />
       <Route path="/admin/bootcamps" component={AdminBootcamps} />
       <Route path="/admin/activation" component={AdminActivation} />
+      <Route path="/admin/promotions" component={AdminPromotions} />
       <Route path="/admin/user-journeys" component={AdminUserJourneys} />
       <Route path="/admin/module-feedback" component={AdminModuleFeedback} />
       <Route path="/admin/google-reviews" component={AdminGoogleReviews} />
@@ -998,7 +1033,7 @@ function Router() {
       <Route component={NotFound} />
     </Switch>
     <Suspense fallback={null}>
-      <BootcampActionFloater />
+      <ReplayPrivacyBoundary style={{ display: "contents" }}><BootcampActionFloater /></ReplayPrivacyBoundary>
     </Suspense>
     {isAuthenticated && (user as any)?.id &&
       !location.startsWith('/candidature') &&
@@ -1135,7 +1170,7 @@ class GlobalErrorBoundary extends Component<{ children: ReactNode }, ErrorBounda
         <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "#f8f6f3", padding: 32 }}>
           <div style={{ maxWidth: 480, textAlign: "center" }}>
             <p style={{ fontSize: 18, fontWeight: 600, color: "#0F172A", marginBottom: 8 }}>Une erreur inattendue s'est produite</p>
-            <p style={{ fontSize: 13, color: "#64748B", marginBottom: 16, fontFamily: "monospace", background: "#f1f5f9", padding: "8px 12px", borderRadius: 6, wordBreak: "break-all" }}>
+            <p className="replay-secret" style={{ fontSize: 13, color: "#64748B", marginBottom: 16, fontFamily: "monospace", background: "#f1f5f9", padding: "8px 12px", borderRadius: 6, wordBreak: "break-all" }}>
               {this.state.error?.message}
             </p>
             <button
@@ -1243,6 +1278,8 @@ class LessonErrorBoundary extends Component<{ children: ReactNode; fallback?: Re
 
 function AppContent() {
   const { isAuthenticated, isLoading, user } = useAuth();
+  const { i18n } = useTranslation();
+  const [promotionHeight, setPromotionHeight] = useState(0);
   useWorkflowNotifications((user as any)?.id);
   const lastAuthIdentity = useRef<string | null>(null);
   const hasObservedAuthState = useRef(false);
@@ -1261,28 +1298,39 @@ function AppContent() {
       sessionStorage.getItem("newlyRegistered") === "true",
       sessionStorage.getItem("signupFlow"),
     );
-  const hasCompletedOnboarding = !!(
-    (user as any)?.hasCompletedOnboarding ||
-    (!signupPersonaQuestionPending && localStorage.getItem("hasSeenOnboarding") === "true")
-  );
+  const hasCompletedOnboarding = hasCompletedMemberSignup(user);
   const isAdminRoute = location.startsWith('/admin');
   const isMentor = (user as any)?.role === 'mentor';
   const isMentorSignInRoute = (location === '/mentor' || location === '/mentor/login') && !isMentor;
   const isMenteeProfileRoute = location.startsWith('/mentor/mentee/');
   const isLinkedinLeadRoute = location === LINKEDIN_LEAD_PATH || location.startsWith(`${LINKEDIN_LEAD_PATH}/`);
+  const isRiasecLeadRoute = location === "/test-riasec" || location.startsWith("/test-riasec/");
   // Derived from the public route registry: an unregistered URL is never marketing.
   const isMarketingRoute = usesMarketingLayout(location, physicalLocation);
   const isLessonOverlayRoute = /^\/learn\/[^/]+\/[^/]+\/(?!module\/)/.test(location);
-  const isRebondIaOverlayRoute = location === '/rebond-ia';
   const isRebondIaV2OverlayRoute = location === '/rebond-ia-v2';
-  const isCvStudioOverlayRoute = location === '/cv-studio';
+  const isRebondIaOverlayRoute = location === '/rebond-ia';
   const isCvCoachOverlayRoute = location === '/application-agent';
+  const rebondV2Eligible = isRebondV2EligibleRole((user as any)?.role);
+  const isCvStudioOverlayRoute = location === '/cv-studio';
   const isHelpGuideRoute = location === '/help-guide';
   const isCandidatureRoute = location.startsWith('/candidature');
   const isOffboardingRoute = location.startsWith('/offboarding');
   // Signed-in CV/LinkedIn analyses use PageBanner/PageContainer, which require the
   // app's green banner and navigation: the registry declares them with the app layout.
-  const showNav = !isLoading && isAuthenticated && (hasCompletedOnboarding || isAdminRoute || isMentor || isLinkedinLeadRoute) && !isMentorSignInRoute && !isMenteeProfileRoute && !isMarketingRoute;
+  const showNav = !isLoading && isAuthenticated && (hasCompletedOnboarding || isAdminRoute || isMentor || isLinkedinLeadRoute || isRiasecLeadRoute) && !isMentorSignInRoute && !isMenteeProfileRoute && !isMarketingRoute;
+  const dualPromotionSurface = location === "/analyse-cv" || isLinkedinLeadRoute || isRiasecLeadRoute;
+  const promotionMember = showNav && (isAppPath(physicalLocation) || dualPromotionSurface) &&
+    !isRebondIaV2OverlayRoute && !isRebondIaOverlayRoute && !isCvCoachOverlayRoute && !isCvStudioOverlayRoute && !isHelpGuideRoute;
+  const promoAccount = user as { id?: string; role?: string; analyticsInternal?: boolean } | null;
+  const promoAdmin = isAuthenticated && promoAccount?.role?.toLowerCase() === "admin";
+  const promotionAudience = !isLoading && !signupPersonaQuestionPending && !isMentor && (!isAuthenticated || hasCompletedOnboarding);
+  const promotionSurface = promotionAudience && (promotionMember || isMarketingRoute ||
+    (!isAuthenticated && dualPromotionSurface)) && !promotionRouteBlocked(physicalLocation);
+  const { promotion, resolved: promotionReady } = usePresentedPromotion(
+    promotionAudience && (promotionSurface || isAppPath(physicalLocation)), promoAccount?.id,
+  );
+  const promotionOverlay = usePromotionOverlay(!!promotion && promotionSurface, !promotionMember && !promoAdmin);
 
   // Private report data lives only in memory. Drop it (and the pending claim
   // token) when the signed-in identity leaves, so a later account cannot reuse it.
@@ -1323,6 +1371,8 @@ function AppContent() {
       }
       return;
     }
+    // This is an intermediate launcher, not the page to return to on closing.
+    if (location === "/cv-studio") return;
     if (location.startsWith("/app/")) return;
     if (location === "/" || isLegacyMemberPath(location)) {
       const hash = typeof window === "undefined" ? "" : window.location.hash;
@@ -1358,7 +1408,8 @@ function AppContent() {
   // Capture a $pageview on every SPA route change with the correct app_section.
   // capture_pageview:false in posthog init prevents the duplicate on first load.
   useEffect(() => {
-    if (!isLoading && !isLegacyMemberPath(physicalLocation)) {
+    if (!isLoading && !isLegacyMemberPath(physicalLocation) &&
+        !pricingRedirectPath(physicalLocation, isAuthenticated && !isMentor)) {
       capturePageview(physicalLocation, { mentor: isAuthenticated && isMentor });
     }
   }, [physicalLocation, isLoading, isAuthenticated, isMentor]);
@@ -1375,14 +1426,9 @@ function AppContent() {
   // Clamp scroll offset: both elements stop moving once banner is fully gone
   const scrollOffset = Math.min(scrollY, BANNER_HEIGHT);
 
-  // Keep the requested /plan entry point on the existing canonical tariff page.
-  if (location === "/plan") {
-    return <Redirect to={`/pricing${window.location.search}${window.location.hash}`} />;
-  }
-
   if (isMenteeProfileRoute) {
     return (
-      <GlobalErrorBoundary>
+      <ReplayPrivacyBoundary><GlobalErrorBoundary>
         <Suspense fallback={
           <div className="flex items-center justify-center min-h-screen bg-background">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
@@ -1390,19 +1436,22 @@ function AppContent() {
         }>
           <Router />
         </Suspense>
-      </GlobalErrorBoundary>
+      </GlobalErrorBoundary></ReplayPrivacyBoundary>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <ReplayPrivacyBoundary className="min-h-screen bg-background" style={{ "--promotion-banner-height": `${promotionHeight}px` } as CSSProperties}>
+      {promotion && promotionSurface && !promotionOverlay && <PromotionBanner key={promotion.code} promotion={promotion}
+        english={i18n.language?.startsWith("en")} member={promotionMember} onHeight={setPromotionHeight}
+        internal={promoAccount?.analyticsInternal || promoAdmin} />}
       <Suspense fallback={null}>
         <DiscoveryManager user={isAuthenticated ? user as any : null} blocked={signupPersonaQuestionPending} />
       </Suspense>
       {/* Layer 1b : fond blanc du corps de page (sous la vague) */}
       {showNav && (
         <div className="fixed z-[1] hidden md:block bg-background"
-          style={{ top: "56px", left: "256px", right: 0, bottom: 0 }}
+          style={{ top: "calc(56px + var(--promotion-banner-height, 0px))", left: "256px", right: 0, bottom: 0 }}
         />
       )}
       {/* Layer 2 : vague décorative – remonte avec le scroll, puis reste stable */}
@@ -1414,7 +1463,7 @@ function AppContent() {
           className="hidden md:block pointer-events-none select-none z-[2]"
           style={{
             position: "fixed",
-            top: `-${BANNER_HEIGHT}px`,
+             top: `calc(var(--promotion-banner-height, 0px) - ${BANNER_HEIGHT}px)`,
             left: 0,
             right: 0,
             height: `calc(100% + ${BANNER_HEIGHT}px)`,
@@ -1427,15 +1476,16 @@ function AppContent() {
         />
       )}
       <Suspense fallback={null}>
-        {showNav && <TopBar />}
-        {showNav && <DesktopNav />}
+        {showNav && <ReplayPrivacyBoundary style={{ display: "contents" }}><TopBar /><DesktopNav
+          promotion={promotionSurface ? promotion : null} promotionReady={promotionReady} /></ReplayPrivacyBoundary>}
       </Suspense>
       {/* Bannière verte – remonte au scroll et disparaît */}
       {showNav && !isLandscapePhone && (
         <div
+          data-testid="member-page-background"
           className="fixed z-[1] hidden md:block"
           style={{
-            top: "56px",
+            top: "calc(56px + var(--promotion-banner-height, 0px))",
             left: "256px",
             right: "0",
             height: `${BANNER_HEIGHT}px`,
@@ -1448,10 +1498,12 @@ function AppContent() {
         />
       )}
       {/* pt-14 = TopBar seul (mobile) ; md:pt-[92px] = titre à 60px du haut de la bannière (56 TopBar + 60 + 24 p-6 = 92) */}
-      <main className={showNav ? `${isLandscapePhone ? "" : "md:ml-64"} pt-14 md:pt-[92px] min-h-screen relative z-[3]` : ""}>
+      <main className={showNav ? `${isLandscapePhone ? "" : "md:ml-64"} pt-[calc(3.5rem+var(--promotion-banner-height,0px))] md:pt-[calc(92px+var(--promotion-banner-height,0px))] min-h-screen relative z-[3]` : ""}>
         <Suspense fallback={null}>
-          {showNav && !isMentor && location !== "/email-accounts" && <AiQuotaBanner />}
-          {showNav && !["/rebond-ia-v2","/app/rebond-ia-v2"].includes(location.split("?")[0]) && <AdminPlanTestBanner enabled={String((user as any)?.role ?? "").toLowerCase() === "admin"} />}
+          {showNav && <ReplayPrivacyBoundary style={{ display: "contents" }}>
+            {!isMentor && location !== "/email-accounts" && <AiQuotaBanner />}
+            {!["/rebond-ia-v2","/app/rebond-ia-v2"].includes(location.split("?")[0]) && <AdminPlanTestBanner enabled={String((user as any)?.role ?? "").toLowerCase() === "admin"} />}
+          </ReplayPrivacyBoundary>}
         </Suspense>
         <Suspense fallback={
           <div className="flex items-center justify-center min-h-screen bg-background">
@@ -1473,17 +1525,18 @@ function AppContent() {
           </div>
         </LessonErrorBoundary>
       )}
-      {/* Coach Rebond IA as fixed overlay — same modal pattern as masterclass lessons */}
-      {isRebondIaOverlayRoute && !isMentor && isAuthenticated && hasCompletedOnboarding && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "hsl(var(--background))" }}>
-          <Suspense fallback={null}>
-            <RebondIA />
+      {isRebondIaV2OverlayRoute && !isMentor && isAuthenticated && hasCompletedOnboarding && !rebondV2Eligible &&
+        <Redirect to="/rebond-ia" />}
+      {(isRebondIaOverlayRoute || isCvCoachOverlayRoute) && !isMentor && isAuthenticated && hasCompletedOnboarding && (
+        <div data-testid={isCvCoachOverlayRoute ? "application-agent-overlay" : "coach-overlay"} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "hsl(var(--background))" }}>
+          <Suspense fallback={<div role="status"><InterfaceText>Chargement...</InterfaceText></div>}>
+            {isCvCoachOverlayRoute ? <CvCoachPage /> : <RebondIA />}
           </Suspense>
         </div>
       )}
-      {isRebondIaV2OverlayRoute && !isMentor && isAuthenticated && hasCompletedOnboarding && (
+      {isRebondIaV2OverlayRoute && rebondV2Eligible && !isMentor && isAuthenticated && hasCompletedOnboarding && (
         <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "hsl(var(--background))" }}>
-          <Suspense fallback={null}>
+          <Suspense fallback={<div role="status" className="grid h-full place-items-center"><InterfaceText>Chargement de Rebond IA…</InterfaceText></div>}>
             <RebondIAV2 />
           </Suspense>
         </div>
@@ -1492,15 +1545,11 @@ function AppContent() {
       {isCvStudioOverlayRoute && !isMentor && isAuthenticated && hasCompletedOnboarding && (
         <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "hsl(var(--background))" }}>
           <Suspense fallback={null}>
-            <CvStudio />
-          </Suspense>
-        </div>
-      )}
-      {/* CV Coach as fixed overlay */}
-      {isCvCoachOverlayRoute && !isMentor && isAuthenticated && hasCompletedOnboarding && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "hsl(var(--background))" }}>
-          <Suspense fallback={null}>
-            <CvCoachPage />
+            {/* Offer preparation still uses the legacy offer-linking workflow.
+                The CV Studio navigation entry and document links use Studio 2. */}
+            {new URLSearchParams(search).has("jobId") || new URLSearchParams(search).has("linkOffer")
+              || !rebondV2Eligible ? <CvStudio />
+              : <CvStudioEntry />}
           </Suspense>
         </div>
       )}
@@ -1524,9 +1573,9 @@ function AppContent() {
         </div>
       )}
       <Suspense fallback={null}>
-        {showNav && <MobileNav />}
+        {showNav && <ReplayPrivacyBoundary style={{ display: "contents" }}><MobileNav /></ReplayPrivacyBoundary>}
       </Suspense>
-    </div>
+    </ReplayPrivacyBoundary>
   );
 }
 
@@ -1547,7 +1596,7 @@ function App() {
                 <AppContent />
               </GlobalErrorBoundary>
             </MemberRouter>
-            <Toaster />
+            <ReplayPrivacyBoundary><Toaster /></ReplayPrivacyBoundary>
           </TooltipProvider>
         </ThemeProvider>
       </HelmetProvider>

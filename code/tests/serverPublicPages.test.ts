@@ -33,19 +33,36 @@ describe("shared server public pages", () => {
   });
 
   it("preserves all pre-refactor metadata and sitemap values, including ordering", () => {
-    // Baselines captured from the original runtime declarations, not generated
-    // from this registry. Initial HTML has dedicated CV/LinkedIn renderer tests.
-    expect(digest(PUBLIC_PAGE_META.map(({ initialBody, ...meta }) => meta)))
-      .toBe("c2e72b712ab5044106f234592ebe54f54e01e1b4718582fe3fc2790ea2349195");
-    expect(digest(PUBLIC_SITEMAP_PAGES))
-      .toBe("c4c338fe01db24b959e2a28ee478e33ecd96b413040f799573dd72bfff743ebe");
+    // Existing pages compared to the pre-RIASEC HEAD declarations; the new
+    // RIASEC and salary metadata are independently asserted below.
+    const leadMagnetPaths = ["/test-riasec", "/estimation-salaire"];
+    expect(digest(PUBLIC_PAGE_META.filter(page => !leadMagnetPaths.includes(page.path)).map(({ initialBody, ...meta }) => meta)))
+      .toBe("14e86005638974d4b1e30e28a6a4fa2e73436e9261eae22006df15f996b71b27");
+    expect(digest(PUBLIC_SITEMAP_PAGES.filter(page => !leadMagnetPaths.includes(page.path))))
+      .toBe("fe41849730250fdd9d03347d6544f2a5c0394a4fbc3d11e1d90d490e241b9f89");
+  });
+
+  it("advertises only the RIASEC landing, never questionnaires or private results", () => {
+    expect(PUBLIC_PAGE_META.find(page => page.path === "/test-riasec")).toMatchObject({
+      canonical: "https://rebond.pro/test-riasec", initialBody: "riasec-test", suppressKeywords: true,
+    });
+    expect(PUBLIC_SITEMAP_PAGES.filter(page => page.path.startsWith("/test-riasec")).map(page => page.path))
+      .toEqual(["/test-riasec"]);
+  });
+
+  it("advertises only the salary estimate landing, never loading or private results", () => {
+    expect(PUBLIC_PAGE_META.find(page => page.path === "/estimation-salaire")).toMatchObject({
+      canonical: "https://rebond.pro/estimation-salaire", initialBody: "salary-estimate", suppressKeywords: true,
+    });
+    expect(PUBLIC_SITEMAP_PAGES.filter(page => page.path.startsWith("/estimation-salaire")).map(page => page.path))
+      .toEqual(["/estimation-salaire"]);
   });
 
   it("preserves the marketing SSR route and feature order", () => {
     expect(MARKETING_SSR_PATHS).toEqual([
       "/", "/pricing", "/faq", "/a-propos", "/fonctionnalites", "/temoignages",
       "/bande-a-rebond", "/presse", "/plan-du-site", "/blog", "/emploi",
-      "/legal", "/cgu", "/cgv", "/confidentialite",
+      "/legal", "/cgu", "/cgv", "/confidentialite", "/mcp-doc",
     ]);
     expect(MARKETING_FEATURE_SLUGS).toEqual([
       "suivirechercheemploi", "masterclass", "offres-emploi", "CRM",

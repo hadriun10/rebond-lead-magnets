@@ -1,9 +1,10 @@
 import { CV_ANALYSIS_TITLE, CV_ANALYSIS_DESCRIPTION, CV_ANALYSIS_CANONICAL, CV_ANALYSIS_FAQ_SCHEMA, CV_ANALYSIS_WEB_APPLICATION_SCHEMA } from "./cvAnalysisSeo";
 import { LINKEDIN_ANALYSIS_FAQ_SCHEMA, LINKEDIN_ANALYSIS_WEB_APPLICATION_SCHEMA } from "./linkedinAnalysisSeo";
 import { SALARY_ESTIMATE_CANONICAL, SALARY_ESTIMATE_DESCRIPTION, SALARY_ESTIMATE_FAQ_SCHEMA, SALARY_ESTIMATE_PATH, SALARY_ESTIMATE_TITLE, SALARY_ESTIMATE_WEB_APPLICATION_SCHEMA } from "./salaryEstimateSeo";
-import { RIASEC_TEST_CANONICAL, RIASEC_TEST_DESCRIPTION, RIASEC_TEST_FAQ_SCHEMA, RIASEC_TEST_PATH, RIASEC_TEST_TITLE, RIASEC_TEST_WEB_APPLICATION_SCHEMA } from "./riasecTestSeo";
+import { RIASEC_TEST_TITLE, RIASEC_TEST_DESCRIPTION, RIASEC_TEST_CANONICAL, RIASEC_TEST_FAQ_SCHEMA, RIASEC_TEST_WEB_APPLICATION_SCHEMA } from "./riasecTestSeo";
+import { CV_METIER_PAGES, CV_METIER_HUB_META, CV_METIER_HUB_PATH, CV_METIER_SITE, cvMetierHubSchema, cvMetierPath, cvMetierSchema, cvMetierUrl } from "./cvMetierPages";
 
-export type MarketingRenderer = "home" | "pricing" | "faq" | "about" | "features" | "feature" | "testimonials" | "team" | "press" | "sitemap" | "blog" | "jobs" | "legal" | "terms" | "salesTerms" | "privacy";
+export type MarketingRenderer = "home" | "pricing" | "faq" | "about" | "features" | "feature" | "testimonials" | "team" | "press" | "sitemap" | "blog" | "jobs" | "legal" | "terms" | "salesTerms" | "privacy" | "mcp-doc" | "cv";
 export interface PublicPageMeta {
   title: string;
   description: string;
@@ -25,6 +26,36 @@ export interface ServerPublicPage {
   marketingOrder?: number;
   images?: readonly { path: string; title: string; caption?: string }[];
 }
+
+/** Pages « CV par métier » : hub /cv puis une page par métier (contenu dans ./cvMetierPages). */
+const CV_METIER_SERVER_PAGES: readonly ServerPublicPage[] = [
+  {
+    path: CV_METIER_HUB_PATH,
+    sitemap: { order: 39, changefreq: "monthly", priority: "0.8" },
+    marketingSsr: "cv", marketingOrder: 100,
+    meta: {
+      title: CV_METIER_HUB_META.title,
+      description: CV_METIER_HUB_META.description,
+      canonical: `${CV_METIER_SITE}${CV_METIER_HUB_PATH}`,
+      h1: CV_METIER_HUB_META.h1,
+      jsonLd: cvMetierHubSchema(),
+      suppressKeywords: true,
+    },
+  },
+  ...CV_METIER_PAGES.map((page, index): ServerPublicPage => ({
+    path: cvMetierPath(page.slug),
+    sitemap: { order: 40 + index, changefreq: "monthly", priority: "0.7" },
+    marketingSsr: "cv", marketingOrder: 101 + index,
+    meta: {
+      title: page.title,
+      description: page.description,
+      canonical: cvMetierUrl(page.slug),
+      h1: page.h1,
+      jsonLd: cvMetierSchema(page),
+      suppressKeywords: true,
+    },
+  })),
+];
 
 /**
  * Single server declaration of static public pages. Missing flags are intentional:
@@ -94,7 +125,7 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
     sitemap: { order: 2, changefreq: "monthly", priority: "0.8" },
     meta: {
       title: "Analyse de profil LinkedIn gratuite : score et corrections | Rebond",
-      description: "Analysez votre profil LinkedIn gratuitement : score sur 100, titre, À propos, expériences, compétences et plan d'action pour être trouvé par les recruteurs.",
+      description: "Analysez votre profil LinkedIn gratuitement : score sur 100, titre, Infos, expériences, compétences et plan d'action pour être trouvé par les recruteurs.",
       canonical: "https://rebond.pro/analyse-linkedin",
       ogImage: "https://rebond.pro/og-analyse-linkedin.jpg",
       jsonLd: [LINKEDIN_ANALYSIS_FAQ_SCHEMA, LINKEDIN_ANALYSIS_WEB_APPLICATION_SCHEMA],
@@ -115,15 +146,12 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
     },
   },
   {
-    path: RIASEC_TEST_PATH,
-    sitemap: { order: 2.6, changefreq: "monthly", priority: "0.8" },
+    path: "/test-riasec",
+    sitemap: { order: 3, changefreq: "monthly", priority: "0.8" },
     meta: {
-      title: RIASEC_TEST_TITLE,
-      description: RIASEC_TEST_DESCRIPTION,
-      canonical: RIASEC_TEST_CANONICAL,
+      title: RIASEC_TEST_TITLE, description: RIASEC_TEST_DESCRIPTION, canonical: RIASEC_TEST_CANONICAL,
       jsonLd: [RIASEC_TEST_FAQ_SCHEMA, RIASEC_TEST_WEB_APPLICATION_SCHEMA],
-      suppressKeywords: true,
-      initialBody: "riasec-test",
+      suppressKeywords: true, initialBody: "riasec-test",
     },
   },
   {
@@ -313,7 +341,9 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
   { path: "/cgu", marketingSsr: "terms", marketingOrder: 12 },
   { path: "/cgv", marketingSsr: "salesTerms", marketingOrder: 13 },
   { path: "/confidentialite", marketingSsr: "privacy", marketingOrder: 14 },
+  { path: "/mcp-doc", marketingSsr: "mcp-doc", marketingOrder: 15 },
   { path: "/emploi/metiers", sitemapFamily: "metiers" },
+  ...CV_METIER_SERVER_PAGES,
 ];
 
 export const PUBLIC_PAGE_META = SERVER_PUBLIC_PAGES.flatMap(page =>

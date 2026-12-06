@@ -20,6 +20,8 @@ import { Route } from "wouter";
 import { Redirect } from "@/components/RouteRedirect";
 import { authReturnPath } from "@/lib/authNavigation";
 import { employmentPath } from "@shared/employmentPilot";
+import { RIASEC_TEST_PATH } from "@shared/riasecTestSeo";
+import { CV_METIER_HUB_PATH, CV_METIER_SLUGS, cvMetierPath } from "@shared/cvMetierSlugs";
 import {
   LINKEDIN_LEAD_LOADING_PATH,
   LINKEDIN_LEAD_PATH,
@@ -27,7 +29,6 @@ import {
   linkedinMemberDestination,
 } from "@/lib/linkedinLeadJourney";
 import { SALARY_LEAD_LOADING_PATH, SALARY_LEAD_PATH, SALARY_LEAD_RESULT_ROUTE } from "@/lib/salaryLeadJourney";
-import { RIASEC_LEAD_PATH, RIASEC_LEAD_QUIZ_PATH, RIASEC_LEAD_RESULT_ROUTE } from "@/lib/riasecLeadJourney";
 
 const BetaLanding = lazy(() => import("@/pages/BetaLanding"));
 const SignupOverlayRoute = lazy(() => import("@/pages/SignupOverlayRoute"));
@@ -42,12 +43,6 @@ const CvLeadAnalysis = lazy(() => import("@/pages/CvLeadAnalysis"));
 const CvLeadAnalysisLoading = lazy(() => import("@/pages/CvLeadAnalysisLoading"));
 const LinkedinLeadAnalysis = lazy(() => import("@/pages/LinkedinLeadAnalysis"));
 const LinkedinLeadAnalysisLoading = lazy(() => import("@/pages/LinkedinLeadAnalysisLoading"));
-const SalaryLeadAnalysis = lazy(() => import("@/pages/SalaryLeadAnalysis"));
-const SalaryLeadLoading = lazy(() => import("@/pages/SalaryLeadLoading"));
-const SalaryLeadResult = lazy(() => import("@/pages/SalaryLeadResult"));
-const RiasecLeadLanding = lazy(() => import("@/pages/RiasecLeadLanding"));
-const RiasecLeadQuiz = lazy(() => import("@/pages/RiasecLeadQuiz"));
-const RiasecLeadResult = lazy(() => import("@/pages/RiasecLeadResult"));
 const PublicJobBoard = lazy(() => import("@/pages/PublicJobBoard"));
 const JobMetiersHub = lazy(() => import("@/pages/JobMetiersHub"));
 const PublicJobDetail = lazy(() => import("@/pages/PublicJobDetail"));
@@ -64,11 +59,20 @@ const AuthorPage = lazy(() => import("@/pages/AuthorPage"));
 const Blog = lazy(() => import("@/pages/Blog"));
 const BlogPost = lazy(() => import("@/pages/BlogPost"));
 const SharedCv = lazy(() => import("@/pages/SharedCv"));
+const CvMetierRoute = lazy(() => import("@/pages/CvMetierPages"));
+const CvPageLaunch = lazy(() => import("@/pages/CvPageLaunch"));
 const LegalMentions = lazy(() => import("@/pages/LegalMentions"));
 const TermsOfService = lazy(() => import("@/pages/TermsOfService"));
 const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
+const McpDoc = lazy(() => import("@/pages/McpDoc"));
 const ConditionsGeneralesVente = lazy(() => import("@/pages/ConditionsGeneralesVente"));
 const Unsubscribe = lazy(() => import("@/pages/Unsubscribe"));
+const SalaryLeadAnalysis = lazy(() => import("@/pages/SalaryLeadAnalysis"));
+const SalaryLeadLoading = lazy(() => import("@/pages/SalaryLeadLoading"));
+const SalaryLeadResult = lazy(() => import("@/pages/SalaryLeadResult"));
+const RiasecLeadLanding = lazy(() => import("@/pages/RiasecLeadLanding"));
+const RiasecLeadQuiz = lazy(() => import("@/pages/RiasecLeadQuiz"));
+const RiasecLeadResult = lazy(() => import("@/pages/RiasecLeadResult"));
 
 /** Branches du routeur. Un administrateur ayant terminé l'onboarding est un `member`. */
 export type PublicSession = "visitor" | "onboarding" | "member" | "mentor";
@@ -154,6 +158,13 @@ const bySession = (
 
 const editorial = (Page: ComponentType<PublicActions>): PublicRender =>
   (ctx) => <Page onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />;
+const legalDocument = (path: string, Page: ComponentType<PublicActions & { memberView?: boolean }>) =>
+  bySession(path, "marketing", "Lecture sans acquisition pour les membres et comptes en onboarding ; visiteurs et mentors inchangés.", {
+    visitor: editorial(Page),
+    mentor: editorial(Page),
+    member: (ctx) => <Page {...ctx.actions} memberView />,
+    onboarding: (ctx) => <Page {...ctx.actions} memberView />,
+  });
 const cvAnalysis = (signedIn: boolean): PublicRender => (ctx) => (
   <CvLeadAnalysis
     key={ctx.analysisKey}
@@ -169,6 +180,16 @@ const linkedinAnalysis = (signedIn: boolean): PublicRender => (ctx) => (
     onOpenLogin={ctx.actions.onOpenLogin}
     onOpenRegister={ctx.actions.onOpenRegister}
     isAuthenticated={signedIn}
+  />
+);
+/** Pages « CV par métier » : un compte connecté va directement au CV Studio depuis les boutons. */
+const cvMetier = (slug?: string): PublicRender => (ctx) => (
+  <CvMetierRoute
+    slug={slug}
+    onOpenLogin={ctx.session === "visitor" ? ctx.actions.onOpenLogin : undefined}
+    onOpenRegister={ctx.actions.onOpenRegister}
+    signedIn={ctx.session === "member" || ctx.session === "onboarding"}
+    mentor={ctx.session === "mentor"}
   />
 );
 const redirectTo = (to: string): PublicRender => () => <Redirect to={to} />;
@@ -188,10 +209,10 @@ const signedInAnalysisReason =
 export const PUBLIC_ROUTES: readonly PublicRouteDefinition[] = [
   // ── Accueil, inscription et connexion ─────────────────────────────────────
   bySession("/", "public-home",
-    "Accueil selon la session : page publique pour un visiteur ou un compte en onboarding, espace mentor pour un mentor. L'accueil d'un compte complet est le tableau de bord privé, déclaré dans sa branche.",
+    "À /app : reprise de la question d'inscription si elle reste en attente, espace mentor pour un mentor, sinon tableau de bord privé déclaré dans sa branche. L'adresse physique / utilise toujours la branche publique.",
     {
       visitor: editorial(BetaLanding),
-      onboarding: editorial(BetaLanding),
+      onboarding: () => <SignupPersonaPage />,
       mentor: redirectTo("/mentor"),
     }),
   bySession("/beta", "app",
@@ -249,19 +270,14 @@ export const PUBLIC_ROUTES: readonly PublicRouteDefinition[] = [
   bySession(LINKEDIN_LEAD_PATH, "app", linkedinMemberReason,
     { visitor: linkedinAnalysis(false), onboarding: linkedinMember, member: linkedinMember, mentor: linkedinMember }),
 
-  // ── Estimation de salaire (publique en entier pour l'instant) ─────────────
+  // ── Estimation de salaire ─────────────────────────────────────────────────
   shared(SALARY_LEAD_RESULT_ROUTE, "marketing", (ctx) => <SalaryLeadResult onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />),
   shared(SALARY_LEAD_LOADING_PATH, "marketing", () => <SalaryLeadLoading />),
   shared(SALARY_LEAD_PATH, "marketing", (ctx) => <SalaryLeadAnalysis onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />),
 
-  // ── Test RIASEC (public en entier pour l'instant) ─────────────────────────
-  shared(RIASEC_LEAD_RESULT_ROUTE, "marketing", (ctx) => <RiasecLeadResult onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />),
-  shared(RIASEC_LEAD_QUIZ_PATH, "marketing", () => <RiasecLeadQuiz />),
-  shared(RIASEC_LEAD_PATH, "marketing", (ctx) => <RiasecLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />),
-
   // ── Tarification ──────────────────────────────────────────────────────────
   bySession("/pricing", "app",
-    "Tarification intégrée à la navigation pour les comptes connectés ; les visiteurs gardent l'en-tête public. Les mentors ne doivent voir aucune proposition d'achat : la page reste absente pour eux (404).",
+     "Route logique des tarifs : /pricing public pour les visiteurs, /app/pricing après résolution de session pour les membres et l’onboarding. Les mentors restent exclus des deux adresses (404).",
     {
       visitor: (ctx) => <Pricing onOpenRegister={ctx.actions.onOpenRegister} />,
       onboarding: (ctx) => <Pricing onOpenRegister={ctx.actions.onOpenRegister} />,
@@ -293,15 +309,48 @@ export const PUBLIC_ROUTES: readonly PublicRouteDefinition[] = [
   shared("/blog/:slug", "marketing", editorial(BlogPost)),
   shared("/blog", "marketing", editorial(Blog)),
   shared("/cv/share/:token", "app", () => <SharedCv />),
+  bySession("/cv-launch","app","Résolution CV réservée aux visiteurs et comptes utilisateurs ; parcours mentor inchangés.",{
+    visitor:()=> <CvPageLaunch />,onboarding:()=> <CvPageLaunch />,member:()=> <CvPageLaunch />,
+  }),
+  // CV par métier : chemins explicites (jamais /cv/:slug, pour ne pas capter /cv/share/:token ni d'autres /cv/*).
+  shared(CV_METIER_HUB_PATH, "marketing", cvMetier("")),
+  ...CV_METIER_SLUGS.map((slug) => shared(cvMetierPath(slug), "marketing", cvMetier(slug))),
 
   // ── Pages légales et désinscription ───────────────────────────────────────
   shared("/legal", "marketing", editorial(LegalMentions)),
-  shared("/cgu", "marketing", editorial(TermsOfService)),
-  shared("/confidentialite", "marketing", editorial(PrivacyPolicy)),
-  shared("/cgv", "marketing", editorial(ConditionsGeneralesVente)),
+  legalDocument("/cgu", TermsOfService),
+  legalDocument("/confidentialite", PrivacyPolicy),
+  shared("/mcp-doc", "marketing", editorial(McpDoc)),
+  legalDocument("/cgv", ConditionsGeneralesVente),
   // Désinscription : le lien des e-mails porte son jeton, indépendant de la session.
-  // Les préférences d'un compte connecté restent dans « Mon compte » (/email-accounts).
+  // Sans jeton, le centre utilise uniquement les préférences de la session.
   shared("/unsubscribe", "marketing", () => <Unsubscribe />),
+
+  // ── Test d'intérêts professionnels RIASEC ─────────────────────────────────
+  bySession(RIASEC_TEST_PATH, "app",
+    "Les visiteurs gardent la page publique RIASEC ; les comptes connectés passent le test dans l’application, avec sa navigation.",
+    {
+      visitor: (ctx) => <RiasecLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
+      onboarding: () => <RiasecLeadLanding onOpenLogin={() => {}} onOpenRegister={() => {}} inApp />,
+      member: () => <RiasecLeadLanding onOpenLogin={() => {}} onOpenRegister={() => {}} inApp />,
+      mentor: (ctx) => <RiasecLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
+    }),
+  bySession("/test-riasec/questions", "app",
+    "Le questionnaire reste public pour les visiteurs et utilise le cadre de l’application pour les comptes connectés.",
+    {
+      visitor: () => <RiasecLeadQuiz />,
+      onboarding: () => <RiasecLeadQuiz inApp />,
+      member: () => <RiasecLeadQuiz inApp />,
+      mentor: () => <RiasecLeadQuiz />,
+    }),
+  bySession("/test-riasec/resultat/:id", "app",
+    "Le rapport suit la session : public pour les visiteurs, intégré à l’application pour les comptes connectés.",
+    {
+      visitor: (ctx) => <RiasecLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
+      onboarding: (ctx) => <RiasecLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} inApp />,
+      member: (ctx) => <RiasecLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} inApp />,
+      mentor: (ctx) => <RiasecLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
+    }),
 ];
 
 /**
@@ -334,6 +383,21 @@ export function usesMarketingLayout(location: string, physicalLocation: string):
 
 export function publicRouteRender(route: PublicRouteDefinition, session: PublicSession): PublicRender | undefined {
   return route.kind === "shared" ? route.render : route.variants[session];
+}
+
+/** Privacy follows the actual render branch, never authentication alone.
+ * Mixed acquisition pages additionally protect their personal states locally. */
+export function isPublicReplayRoute(location: string, physicalLocation: string, session: PublicSession): boolean {
+  if (location.split("?")[0] === "/unsubscribe") return false;
+  // Router explicitly uses its visitor branch at these physical entry points.
+  if (physicalLocation === "/" || physicalLocation === "/signup") return true;
+  const route = findPublicRoute(location);
+  if (!route || !publicRouteRender(route, session)) return false;
+  if (location === "/signup-persona") return false;
+  if (route.path === "/" && physicalLocation !== "/" && session === "member") return false;
+  if (session !== "visitor" && session !== "mentor" &&
+    (route.path === "/test-riasec" || route.path === "/test-riasec/questions")) return false;
+  return true;
 }
 
 /** Routes du registre pour une branche de session, à placer avant les routes propres de la branche. */

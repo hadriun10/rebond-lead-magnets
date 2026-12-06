@@ -1,17 +1,20 @@
-# Lead magnets Rebond : estimation de salaire et test RIASEC
+# Lead magnet Rebond : estimation de salaire
 
-Deux outils gratuits sur le même modèle que l'analyse de CV et l'analyse LinkedIn : le visiteur
+Un outil gratuit sur le même modèle que l'analyse de CV et l'analyse LinkedIn : le visiteur
 obtient tout de suite un premier résultat, et la connexion débloque le détail puis le garde dans
 son espace Rebond.
+
+Le test RIASEC, livré dans une version précédente de ce dépôt, est déjà en ligne sur `main` : il
+ne fait plus partie de ce paquet.
 
 | Outil | Adresse | Ce que le visiteur obtient |
 |---|---|---|
 | Estimation de salaire | `/estimation-salaire` | Sa fourchette de salaire brut à partir de son CV ou de son profil LinkedIn, ce que chaque élément de son parcours lui rapporte, une note par pilier et les leviers pour être mieux payé au prochain poste |
-| Test RIASEC | `/test-riasec` | Son code à 3 lettres après 48 questions, ses six scores, une fiche par type et des métiers qui lui ressemblent |
 
 Le dossier **`code/`** contient tout le code, fichier par fichier, dans sa version finale, rangé
-comme dans le dépôt Rebond (`code/client/...` → `client/...`). Version du **25/11/2026**,
-construite sur `main` au commit `e46ea026`.
+comme dans le dépôt Rebond (`code/client/...` → `client/...`). Version du **06/12/2026**,
+construite sur `main` au commit **`968b0540`** (« Omettre H/F à l'oral… ») : les fichiers existants
+modifiés partent de leur version actuelle sur `main`, pas d'une ancienne.
 
 Le dossier **`captures/`** montre le rendu attendu de l'estimation de salaire, en ordinateur
 (1440 px) et en mobile (390 px) : accueil, attente, résultat sans compte, résultat avec compte.
@@ -54,8 +57,8 @@ Le dossier **`captures/`** montre le rendu attendu de l'estimation de salaire, e
 - Le lien « Mode test : remettre le flou » visible sur `desktop-04` n'existe que dans l'aperçu
   local (`VITE_SALARY_PREVIEW_TOOLS=1`). Il ne doit jamais apparaître en ligne.
 - Les fichiers ajoutés se copient tels quels. Les fichiers existants modifiés sont donnés en
-  entier : ne reprendre que les lignes du tableau « Fichiers », pour ne rien écraser de ce qui a
-  bougé sur `main`.
+  entier, dans leur version de `main` au commit `968b0540` plus les lignes du salaire. Si `main` a
+  bougé depuis, ne reprendre que les lignes du tableau « Fichiers », pour ne rien écraser.
 
 ### 3. Débloquer par LinkedIn ou par e-mail et mot de passe
 
@@ -131,10 +134,14 @@ tranches (`range_band`) déjà prévues.
 - verrouillage par section avec pastilles (`LeadLocked.tsx`), bloc masterclass
   (`MasterclassPromo.tsx`) et bloc offres d'emploi (`JobsPromo.tsx`) : trois composants ajoutés.
 
-### Test RIASEC
+### Changements du 06/12/2026 (par rapport au 25/11)
 
-Ses fichiers restent dans `code/` (livraison du 13/11, plus `MasterclassPromo.tsx` désormais
-partagé). Ne l'intégrer que si on le demande.
+- paquet reconstruit sur `main` `968b0540` (680 commits de plus que la version du 25/11) ;
+- **RIASEC retiré du paquet** : il est déjà en ligne ;
+- la lecture des CV passe par `extractCvText` (`server/utils/cvTextExtraction.ts`), l'extracteur
+  partagé de `main` : `cvLeadRoutes.ts` n'est plus modifié ;
+- `JobRecommendations.tsx` n'est plus modifié : `main` lit déjà `query`, `locations` et `run=1` ;
+- aucun changement d'interface ni de texte sur les pages du salaire : les captures restent valables.
 
 ---
 
@@ -143,11 +150,11 @@ partagé). Ne l'intégrer que si on le demande.
 - [ ] **Secret `HARVESTAPI_API_KEY`** dans les Replit Secrets. Il sert aussi à l'analyse LinkedIn
       (lecture d'un profil, ~0,015 $ par profil). Sans lui, l'option LinkedIn de l'estimation
       échoue proprement, et l'option CV continue de marcher.
-- [ ] **Mistral** : rien à faire, les deux outils passent par `mistralJson` de `cvLeadRoutes.ts`,
-      comme l'analyse de CV (`mistral-large-latest`).
-- [ ] **Base** : aucune migration à lancer. Les tables se créent au démarrage
+- [ ] **Mistral** : rien à faire, l'outil passe par `mistralJson` (réexporté par
+      `cvLeadRoutes.ts`), comme l'analyse de CV.
+- [ ] **Base** : aucune migration à lancer. La table se crée au démarrage
       (`CREATE TABLE IF NOT EXISTS`), par le même `optionalStartupFeature` que le CV et le LinkedIn.
-- [ ] **Tests** : `npm test -- --stage=vitest`, ou les quatre fichiers ajoutés ou modifiés
+- [ ] **Tests** : `npm test -- --stage=vitest`, ou les trois fichiers ajoutés ou modifiés
       (voir plus bas).
 - [ ] **Sources affichées** : la section « D'où viennent nos chiffres » cite les baromètres
       Hays, Michael Page et Page Personnel, la CCN Métallurgie et le SMIC. Les lignes tertiaires
@@ -179,33 +186,20 @@ partagé). Ne l'intégrer que si on le demande.
 3. **Le moteur est partagé** (`shared/`) : quand la personne clique « Je l'ai » sur un atout
    absent, le navigateur recalcule sans rappeler le serveur.
 
-### Test RIASEC
-
-```
-/test-riasec → /test-riasec/questions (48 questions, une par écran, reprise après rechargement)
-             → /test-riasec/resultat/:id
-```
-
-Les questions et le calcul sont ceux du quiz déjà présent dans l'app (`server/data/riasec-48.json`,
-même formule que `quizService.calculateScores`), donc les scores se comparent. Le code à 3 lettres
-se calcule **sans IA**. Mistral rédige seulement le résumé, les métiers et les conseils, avec un
-texte de secours s'il ne répond pas.
-
 ### Sans compte, puis avec compte
 
 | | Sans compte | Après connexion |
 |---|---|---|
 | Salaire | tous les textes lisibles, **tous les chiffres floutés**, fourchette comprise | tout, plus le recalcul « Je l'ai » |
-| RIASEC | code, résumé et hexagone visibles ; dans chaque section, blocs visibles mais textes floutés (au-delà du premier élément), noms des métiers, scores et mots-clés CV floutés | tout |
 
-Le flou est appliqué **côté serveur** (`publicSalaryPreview`, aperçu RIASEC) : les chiffres
+Le flou est appliqué **côté serveur** (`publicSalaryPreview`) : les chiffres
 masqués ne partent jamais au navigateur. Le déblocage passe par
 `/api/auth/linkedin?returnTo=…` ou par la création de compte e-mail, puis par
-`POST /api/{salary,riasec}-lead/:id/claim`, comme `linkedin-lead`.
+`POST /api/salary-lead/:id/claim`, comme `linkedin-lead`.
 
 ### « Voir les offres »
 
-Sur la page salaire comme sur chaque métier RIASEC, ce bouton est réservé aux membres. Le bloc
+Sur la page salaire, ce bouton est réservé aux membres. Le bloc
 s'agrandit : la personne choisit sa ville dans la liste officielle (`/api/public/job-search-locations`,
 la même que les filtres), puis la recherche d'offres s'ouvre **dans un nouvel onglet** et se lance seule :
 
@@ -213,8 +207,8 @@ la même que les filtres), puis la recherche d'offres s'ouvre **dans un nouvel o
 /app/job-recommendations?query=Formateur&locations=[{"kind":"city","code":"72181","label":"Le Mans"}]&run=1
 ```
 
-C'est **la seule modification d'un écran existant** : `JobRecommendations.tsx` lit maintenant
-`locations` et `run=1`, à côté de `query` qu'il lisait déjà, puis les retire de l'adresse.
+`JobRecommendations.tsx` sur `main` lit déjà `query`, `locations` et `run=1` (mis en place pour le
+RIASEC) : rien à modifier de ce côté.
 
 ---
 
@@ -223,7 +217,6 @@ C'est **la seule modification d'un écran existant** : `JobRecommendations.tsx` 
 | Table | Contenu | Durée de vie sans compte |
 |---|---|---|
 | `salary_lead_analyses` | `id`, `ip_hash`, `source` (cv / linkedin), `report` (jsonb), `expires_at`, `claimed_user_id`, `claimed_at` | 1 h, supprimée ensuite |
-| `riasec_lead_results` | même principe, avec les réponses et le résultat | 24 h, supprimée ensuite |
 
 Un résultat rattaché à un compte (`claimed_user_id`) n'expire plus.
 L'IP n'est jamais stockée en clair (`ip_hash`), et le contenu des CV n'est jamais journalisé.
@@ -236,14 +229,10 @@ L'IP n'est jamais stockée en clair (`ip_hash`), et le contenu des CV n'est jama
 | POST | `/api/public/salary-lead/analyze` | public : CV (multipart) ou `profile` (lien LinkedIn) |
 | GET | `/api/public/salary-lead/:id` | public : version floutée si non connecté |
 | POST | `/api/salary-lead/:id/claim` | connecté |
-| POST | `/api/public/riasec-lead/result` | public : enregistre les réponses, rend le résultat |
-| GET | `/api/public/riasec-lead/:id` | public : version floutée si non connecté |
-| POST | `/api/riasec-lead/:id/claim` | connecté |
 
 **Limites par défaut** (surchargeables par variable d'environnement, comme les autres lead magnets) :
-- salaire : 3 analyses par heure et 5 par jour par IP, 200 par heure et 1 000 par jour au total,
-  4 analyses en parallèle (`SALARY_LEAD_*`) ;
-- RIASEC : 5 tests par heure par IP, 500 par heure au total (`RIASEC_LEAD_*`).
+3 analyses par heure et 5 par jour par IP, 200 par heure et 1 000 par jour au total,
+4 analyses en parallèle (`SALARY_LEAD_*`).
 
 ## Événements PostHog
 
@@ -256,53 +245,48 @@ Même nommage que `cv_lead_*` et `linkedin_lead_*`.
 `salary_lead_claim_failed`, `salary_lead_driver_claimed`, `salary_lead_job_search_clicked`,
 `salary_lead_masterclass_clicked`, `salary_lead_jobs_promo_clicked`.
 
-**RIASEC** : `riasec_lead_viewed`, `riasec_lead_intro`, `riasec_lead_started`,
-`riasec_lead_questions_started`, `riasec_lead_halfway`, `riasec_lead_completed`,
-`riasec_lead_failed`, `riasec_lead_result_viewed`, `riasec_lead_unlock_clicked`,
-`riasec_lead_unlocked`, `riasec_lead_account_created`, `riasec_lead_claim_failed`,
-`riasec_lead_job_clicked`, `riasec_lead_masterclass_clicked`.
-
 Les propriétés ne contiennent jamais de montant exact ni de donnée personnelle : seulement des
-tranches (`range_band`), le code RIASEC, la méthode de déblocage, `with_city`, `new_account`.
+tranches (`range_band`), la méthode de déblocage, `with_city`, `new_account`.
 
 ---
 
 ## Fichiers
 
-**31 fichiers ajoutés**, tous propres à ces deux outils :
+**19 fichiers ajoutés**, tous propres à l'estimation de salaire :
 
 ```
 client/src/pages/      SalaryLeadAnalysis · SalaryLeadLoading · SalaryLeadResult
-                       RiasecLeadLanding · RiasecLeadQuiz · RiasecLeadResult
-client/src/components/ LeadJobSearch · SalaryLeadInsights · SalaryLeadScale · LeadLocked
-                       JobsPromo · MasterclassPromo · RiasecHexagon · RiasecLeadIntro
-client/src/lib/        salaryLeadJourney · riasecLeadJourney
-server/routes/         salaryLeadRoutes · riasecLeadRoutes
-server/services/       salaryLeadExtraction · salaryLeadEngine · riasecLeadInterpretation
-server/                salaryEstimateSeoHtml · riasecTestSeoHtml
-shared/                salaryGrid · salaryLeadEngine · salaryEstimateSeo · riasec · riasecTestSeo
-tests/                 salaryLeadEngine.test · riasecLead.test · leadJobSearch.test
+client/src/components/ SalaryLeadInsights · SalaryLeadScale · LeadJobSearch · LeadLocked
+                       JobsPromo · MasterclassPromo
+client/src/lib/        salaryLeadJourney
+server/routes/         salaryLeadRoutes
+server/services/       salaryLeadExtraction · salaryLeadEngine
+server/                salaryEstimateSeoHtml
+shared/                salaryGrid · salaryLeadEngine · salaryEstimateSeo
+tests/                 salaryLeadEngine.test · leadJobSearch.test
 ```
 
-**8 fichiers existants modifiés**, par quelques lignes chacun :
+**6 fichiers existants modifiés**, par quelques lignes chacun (version de `main` `968b0540`) :
 
 | Fichier | Modification |
 |---|---|
-| `server/routes.ts` | imports, démarrage (`optionalStartupFeature`), garde des routes, enregistrement, HTML initial SEO |
-| `client/src/App.tsx`, `client/src/lib/publicRoutes.tsx` | les 6 routes publiques |
-| `shared/serverPublicPages.ts` | métadonnées SEO, sitemap |
-| `server/lib/publicLeadLimits.ts` | type `Product` : `+ "salary" \| "riasec"` |
-| `server/routes/cvLeadRoutes.ts` | `extractText` exporté (lecture des CV réutilisée) |
-| `client/src/pages/JobRecommendations.tsx` | lecture de `locations` et `run=1` |
-| `tests/serverPublicPages.test.ts` | empreintes des métadonnées mises à jour |
+| `server/routes.ts` | imports, démarrage (`salaryLeadStartup`), garde `/api/{public/,}salary-lead`, enregistrement, HTML initial SEO (`salary-estimate`) |
+| `client/src/lib/publicRoutes.tsx` | les 3 routes publiques du salaire |
+| `client/src/App.tsx` | pas d'écran d'offboarding sur `/estimation-salaire` (une ligne) |
+| `shared/serverPublicPages.ts` | métadonnées SEO, sitemap, type `initialBody` |
+| `server/lib/publicLeadLimits.ts` | type `Product` : `+ "salary"` |
+| `tests/serverPublicPages.test.ts` | 19 pages au sitemap, empreintes hors lead magnets, test de la page salaire |
 
 ## Tests
 
 ```sh
-npx vitest run tests/salaryLeadEngine.test.ts tests/riasecLead.test.ts tests/leadJobSearch.test.ts tests/serverPublicPages.test.ts
+npx vitest run tests/salaryLeadEngine.test.ts tests/leadJobSearch.test.ts tests/serverPublicPages.test.ts
 ```
 
-Les 36 tests passent. Ils couvrent le moteur de salaire (années, niveaux, atouts, plafonds,
-floutage), le calcul RIASEC, l'adresse de recherche d'offres et les métadonnées publiques.
+Vérifié le 06/12/2026 sur `main` `968b0540` : les tests du moteur de salaire, de la recherche
+d'offres et le nouveau test de la page salaire passent. **Trois tests de
+`serverPublicPages.test.ts` échouent déjà sur `main` sans ce paquet** (nombre de pages du sitemap,
+empreintes, liste des routes SSR) : ils datent de l'ajout des pages `/cv/...`. Ce n'est pas au
+salaire de les corriger, mais il faut le savoir pour ne pas chercher l'erreur au mauvais endroit.
 Ces fichiers ne touchent pas à la base, mais le `globalSetup` de `vitest.config.ts` en exige une :
 lancez-les avec la `DATABASE_URL` de test habituelle.

@@ -5,8 +5,8 @@ const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g,
 /** Textes publics uniquement. Ne jamais mettre de donnée de profil ni d'identifiant d'estimation dans ce HTML. */
 export function salaryEstimateInitialHtml(): string {
   return `<main id="salary-estimate-initial">
-    <h1>Quel salaire valez-vous sur le marché de l'emploi ?</h1>
-    <p>Déposez votre CV ou votre profil LinkedIn : en moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et pourquoi.</p>
+    <h1>Estimation de salaire gratuite : combien valez-vous sur le marché ?</h1>
+    <p>Déposez votre CV ou votre profil LinkedIn. En moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et pourquoi.</p>
     <h2>Votre fourchette, calculée sur votre parcours</h2>
     <ul>
       <li>Votre métier et votre niveau d'expérience, lus dans votre CV.</li>
@@ -17,8 +17,8 @@ export function salaryEstimateInitialHtml(): string {
     <h2>D'où viennent nos chiffres</h2>
     <p>Nous croisons uniquement des données publiques. L'IA lit votre parcours mais ne fixe aucun montant.</p>
     <ul>
-      <li>Les études de rémunération 2026 de Hays, Michael Page et Page Personnel, métier par métier.</li>
-      <li>Les minima de la convention collective de la Métallurgie 2026 et le SMIC 2026, qui fixent le plancher.</li>
+      <li>L'Apec pour les cadres. Son étude 2026 sur les salaires de 19 000 cadres en poste, métier par métier, selon l'âge et la région.</li>
+      <li>Les grilles des autres métiers. Les baromètres 2026 de Hays, Michael Page et Page Personnel, la convention de la Métallurgie et le SMIC 2026.</li>
       <li>Votre CV, ou ce que votre profil LinkedIn affiche publiquement.</li>
     </ul>
     <p>Activez JavaScript pour déposer votre CV et lancer l'estimation.</p>

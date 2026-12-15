@@ -116,6 +116,11 @@ export interface SalaryReport {
   /** Fourchette du marché pour ce métier × niveau × région, en € brut annuel. */
   market: { min: number; max: number };
   monthly: { grossMin: number; grossMax: number; netMin: number; netMax: number };
+  /**
+   * Rémunération avec le variable habituel du métier (Apec 2026), quand la majorité des cadres
+   * du métier en ont un. Absent des rapports calculés avant la grille v2.
+   */
+  withVariable?: { min: number; max: number; share: number } | null;
   position: number;
   positionLabel: string;
   factors: SalaryFactor[];
@@ -429,8 +434,9 @@ function nextJobLevers(
     levers.push({ title: "Ciblez un grand groupe ou une ETI", detail: "À intitulé égal, ils paient plus de fixe que les PME et les start-up, avec des grilles et des augmentations plus régulières.", gain: pct(5) + (has("Parcours en PME") || has("Parcours en startup") ? pct(4) : 0) });
   }
   if (regionKey !== "idf") {
-    const coefficient = regionKey === "metropole" ? 1.15 / 1.05 - 1 : 0.15;
-    levers.push({ title: "Élargissez votre recherche à l'Île-de-France", detail: "Le même poste s'y paie environ 15 % de plus qu'en région. Le télétravail partiel rend souvent possible un poste parisien sans déménager.", gain: round100(reference * coefficient) });
+    const idf = SALARY_REGIONS.idf.coefficient;
+    const coefficient = regionKey === "metropole" ? idf / SALARY_REGIONS.metropole.coefficient - 1 : idf - 1;
+    levers.push({ title: "Élargissez votre recherche à l'Île-de-France", detail: `Le même poste s'y paie environ ${Math.round((idf - 1) * 100)} % de plus qu'en région. Le télétravail partiel rend souvent possible un poste parisien sans déménager.`, gain: round100(reference * coefficient) });
   }
   if (named(profile.scarceSkills).length) {
     levers.push({ title: `Choisissez les offres qui exigent ${named(profile.scarceSkills).slice(0, 2).join(" ou ")}`, detail: "Ces compétences sont rares dans votre métier : là où elles sont demandées, c'est vous qui fixez une partie du prix." });
@@ -542,6 +548,12 @@ export function estimateSalary(profile: SalaryProfile, source: "cv" | "linkedin"
     netMin: round100(range.min / 12 * netRatio),
     netMax: round100(range.max / 12 * netRatio),
   };
+
+  // Le variable ne s'affiche que s'il est la norme du métier : sinon il ferait miroiter une prime rare.
+  const variable = eligible?.variable && eligible.variable.share >= 50 ? eligible.variable : null;
+  const withVariable = variable
+    ? { min: range.min + Math.round(variable.median) * 1000, max: range.max + Math.round(variable.median) * 1000, share: variable.share }
+    : null;
 
   const roleLabel = eligible?.label ?? profile.metierLabel ?? "votre métier";
   const levelLabel = SALARY_LEVEL_LABELS[level].toLowerCase();
@@ -681,6 +693,7 @@ export function estimateSalary(profile: SalaryProfile, source: "cv" | "linkedin"
     range,
     market,
     monthly,
+    withVariable,
     position,
     positionLabel: positionLabel(position),
     factors,
@@ -741,8 +754,11 @@ export function publicSalaryPreview(report: SalaryReport): SalaryPreview {
     range: { min: 0, max: 0 },
     market: { min: 0, max: 0 },
     monthly: { grossMin: 0, grossMax: 0, netMin: 0, netMax: 0 },
+    withVariable: report.withVariable ? { min: 0, max: 0, share: report.withVariable.share } : null,
     position: 0.5,
     build: report.build.map((step) => ({ ...step, amount: scale(step.amount) })),
+    factors: report.factors.map((factor) => ({ ...factor, points: 0 })),
+    timeline: report.timeline.map((item) => ({ ...item, value: 0 })),
     // Les deux premières phrases d'explication citent les montants du marché.
     explanation: report.explanation.slice(2),
     drivers: report.drivers.map((driver) => ({ ...driver, gain: 0, gainPct: 0 })),

@@ -1,9 +1,9 @@
 /** Textes publics partagés : FAQ visible, HTML pour les robots et JSON-LD restent alignés. */
 export const SALARY_ESTIMATE_PATH = "/estimation-salaire";
 export const SALARY_ESTIMATE_CANONICAL = "https://rebond.pro/estimation-salaire";
-export const SALARY_ESTIMATE_TITLE = "Quel salaire valez-vous ? Estimation gratuite depuis votre CV | Rebond";
+export const SALARY_ESTIMATE_TITLE = "Estimation de salaire gratuite : combien valez-vous ? | Rebond";
 export const SALARY_ESTIMATE_DESCRIPTION =
-  "Découvrez le salaire auquel vous pouvez prétendre : fourchette brute annuelle selon votre métier, votre expérience et votre région, calculée depuis votre CV ou votre profil LinkedIn.";
+  "Estimez gratuitement votre salaire à partir de votre CV ou LinkedIn : fourchette brute selon métier, expérience et région, en moins d'une minute.";
 
 export const SALARY_ESTIMATE_FAQS = [
   {
@@ -20,7 +20,7 @@ export const SALARY_ESTIMATE_FAQS = [
   },
   {
     question: "Le salaire change-t-il selon la ville ?",
-    answer: "Oui. À poste égal, les salaires sont environ 15 % plus élevés en Île-de-France et 5 % plus élevés dans les grandes métropoles régionales. L'estimation tient compte de votre localisation.",
+    answer: "Oui. À poste égal, les salaires sont environ 12 % plus élevés en Île-de-France et 5 % plus élevés dans les grandes métropoles régionales. L'estimation tient compte de votre localisation.",
   },
   {
     question: "Comment négocier avec cette estimation ?",
@@ -28,7 +28,7 @@ export const SALARY_ESTIMATE_FAQS = [
   },
   {
     question: "Mon CV est-il conservé ?",
-    answer: "Non. Votre CV sert uniquement à calculer l'estimation et n'est pas stocké. L'estimation elle-même expire au bout d'une heure.",
+    answer: "Non. Votre CV sert uniquement à calculer l'estimation et n'est pas stocké. Sans compte, l'estimation expire au bout d'une heure. Une fois rattachée à votre compte, elle reste dans votre profil.",
   },
 ] as const;
 

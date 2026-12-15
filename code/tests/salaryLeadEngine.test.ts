@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 // La lecture IA importe le client Mistral, qui charge la base : inutile ici.
-vi.mock("../server/routes/cvLeadRoutes", () => ({ mistralJson: vi.fn() }));
+vi.mock("../server/lib/mistralJson", () => ({ mistralJson: vi.fn() }));
 import {
   applyPosition,
   publicSalaryPreview,
@@ -205,5 +205,30 @@ describe("jobSearchTitle", () => {
   });
   it("garde l'intitulé quand aucun métier de la grille ne s'applique", () => {
     expect(jobSearchTitle({ key: null, label: "Co-gérante", detectedLabel: "Co-gérante" })).toBe("Co-gérante");
+  });
+});
+
+describe("variable habituel du métier (Apec 2026)", () => {
+  it("ajoute le variable médian quand la majorité des cadres du métier en ont un", () => {
+    const report = estimateSalary(profile({ metierKey: "key_account_manager", metierLabel: "Key account manager" }), "cv", NOW);
+    const variable = SALARY_METIERS.key_account_manager.variable!;
+    expect(variable.share).toBeGreaterThanOrEqual(50);
+    expect(report.withVariable).toEqual({
+      min: report.range.min + variable.median * 1000,
+      max: report.range.max + variable.median * 1000,
+      share: variable.share,
+    });
+  });
+
+  it("n'affiche pas de variable quand il reste minoritaire dans le métier", () => {
+    expect(SALARY_METIERS.developpeur.variable!.share).toBeLessThan(50);
+    const report = estimateSalary(profile({ metierKey: "developpeur", metierLabel: "Développeuse" }), "cv", NOW);
+    expect(report.withVariable).toBeNull();
+  });
+
+  it("cache les montants du variable dans l'aperçu sans compte", () => {
+    const report = estimateSalary(profile({ metierKey: "key_account_manager", metierLabel: "Key account manager" }), "cv", NOW);
+    const preview = publicSalaryPreview(report);
+    expect(preview.withVariable).toEqual({ min: 0, max: 0, share: report.withVariable!.share });
   });
 });

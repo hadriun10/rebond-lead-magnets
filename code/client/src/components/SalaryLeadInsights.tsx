@@ -1,4 +1,4 @@
-import { Award, Briefcase, Building2, Check, Layers, Plus, Target, TrendingUp } from "lucide-react";
+import { Award, Briefcase, Building2, Check, Layers, Target, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatEuros, type SalaryLeadReport } from "@/lib/salaryLeadJourney";
 
@@ -76,7 +76,7 @@ export function SalaryComposition({ build, drivers, masked = false }: { build: S
         {potential > 0 && (
           <li className="pot">
             <i aria-hidden="true" />
-            <span><b>Vos atouts manquants</b>Ce que vous ajouteriez en les rendant visibles</span>
+            <span><b>Vos atouts manquants</b>Ce que vous gagneriez avec ces atouts</span>
             <strong>{masked ? <Masked>+00 000 €</Masked> : `+${formatEuros(potential)}`}</strong>
           </li>
         )}
@@ -87,86 +87,69 @@ export function SalaryComposition({ build, drivers, masked = false }: { build: S
 
 type Driver = SalaryLeadReport["drivers"][number];
 
-function DriverAmount({ driver, note, masked }: { driver: Driver; note: string; masked?: boolean }) {
-  if (masked) return <strong><Masked>+00 000 €</Masked><small>{note.replace(/, soit \+\d+ %$/, "")}</small></strong>;
-  if (driver.gain <= 0) return null;
-  return <strong>{signed(driver.gain)}<small>{note}</small></strong>;
-}
-
 /**
- * Les atouts en trois groupes : trouvés dans le parcours, ajoutés par la personne, et ceux
- * que nous ne retrouvons pas. Ces derniers se cliquent : « je l'ai » recalcule l'estimation.
+ * Les atouts en une seule liste : ceux trouvés dans le parcours sont allumés d'office,
+ * les autres s'allument d'un clic (« je l'ai ») et l'estimation se recalcule.
  */
 export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false, lock }: {
   drivers: Driver[];
   claimed?: string[];
   onToggle?: (key: string) => void;
   masked?: boolean;
-  /** Sans compte : pose une pastille « N gains cachés » sur chaque groupe de tuiles. */
+  /** Sans compte : pose une pastille « N gains cachés » sur la liste. */
   lock?: (count: number, tiles: ReactNode) => ReactNode;
 }) {
-  const locked = (count: number, tiles: ReactNode) => lock ? lock(count, tiles) : tiles;
   const found = drivers.filter((driver) => driver.present && !claimed.includes(driver.key));
   const declared = drivers.filter((driver) => claimed.includes(driver.key));
   const missing = drivers.filter((driver) => !driver.present && !claimed.includes(driver.key)).sort((a, b) => b.gain - a.gain);
-  const counted = [...found, ...declared];
+  const total = [...found, ...declared].reduce((sum, driver) => sum + Math.max(driver.gain, 0), 0);
+  const amount = (driver: Driver, note: string) => (
+    <span className="sli-row-amount">
+      {masked ? <Masked>+00 000 €</Masked> : driver.gain > 0 ? signed(driver.gain) : null}
+      <small>{note}</small>
+    </span>
+  );
+  const row = (driver: Driver, state: "found" | "declared" | "missing") => {
+    const on = state !== "missing";
+    const body = (
+      <>
+        <span className="sli-switch" aria-hidden="true"><i>{on && <Check size={12} strokeWidth={3} />}</i></span>
+        <span className="sli-row-text">
+          <b>{driver.label}</b>
+          {state === "found" && (driver.proof ? <q>{driver.proof}</q> : <small>Trouvé dans votre parcours</small>)}
+          {state === "declared" && <small>Ajouté par vous</small>}
+          {state === "missing" && onToggle && <small>Vous l'avez ? Activez-le.</small>}
+        </span>
+        {amount(driver, state === "missing" ? (masked ? "possibles" : `possibles, soit +${driver.gainPct} %`) : "compté")}
+      </>
+    );
+    return (
+      <li key={driver.key} className={`sli-row-item ${state}`}>
+        {state !== "found" && onToggle
+          ? <button type="button" role="switch" aria-checked={on} className="sli-row" onClick={() => onToggle(driver.key)}
+              aria-label={on ? `${driver.label} : retirer de mon estimation` : `${driver.label} : je l'ai, l'ajouter à mon estimation`}
+              data-testid={on ? undefined : `salary-claim-${driver.key}`}>{body}</button>
+          : <div className="sli-row" title={state === "found" ? "Trouvé dans votre parcours" : undefined}>{body}</div>}
+      </li>
+    );
+  };
+  const list = (
+    <div className="sli-rows-card">
+      <ul className="sli-rows">
+        {found.map((driver) => row(driver, "found"))}
+        {declared.map((driver) => row(driver, "declared"))}
+        {missing.map((driver) => row(driver, "missing"))}
+      </ul>
+      <div className="sli-rows-total">
+        <span>Vos atouts comptés</span>
+        <strong>{masked ? <Masked>+00 000 €</Masked> : `+${formatEuros(total)}`}</strong>
+      </div>
+    </div>
+  );
   return (
     <div className="sli-drivers-groups">
-      {counted.length > 0 && (
-        <>
-          <div className="sli-group-head">
-            <h3>Les éléments que nous avons déjà comptés dans votre rémunération <span>{counted.length}</span></h3>
-          </div>
-          {locked(counted.length, <ul className="sli-tiles">
-            {found.map((driver) => (
-              <li key={driver.key} className="on">
-                <span className="sli-tile-mark" aria-hidden="true"><Check size={16} /></span>
-                <b>{driver.label}</b>
-                {driver.proof ? <q>{driver.proof}</q> : <span className="sli-tile-note">Repéré dans votre parcours</span>}
-                <DriverAmount driver={driver} note="inclus dans votre fourchette" masked={masked} />
-              </li>
-            ))}
-            {declared.map((driver) => (
-              <li key={driver.key} className="mine">
-                <span className="sli-tile-mark" aria-hidden="true"><Check size={16} /></span>
-                <b>{driver.label}</b>
-                <span className="sli-tile-note">Ajouté par vous</span>
-                <DriverAmount driver={driver} note="inclus dans votre fourchette" masked={masked} />
-                {onToggle && <button type="button" className="sli-tile-undo" onClick={() => onToggle(driver.key)}>Retirer</button>}
-              </li>
-            ))}
-          </ul>)}
-        </>
-      )}
-      {missing.length > 0 && (
-        <>
-          <div className="sli-group-head">
-            <h3>Absents de votre parcours <span>{missing.length}</span></h3>
-            <p>{onToggle
-              ? "Vous en avez un que votre CV ou votre LinkedIn ne montre pas ? Cliquez sur « Je l'ai » afin que votre fourchette se recalcule."
-              : "Ce que chacun vous rapporterait s'il apparaissait dans votre parcours."}</p>
-          </div>
-          {locked(missing.length, <ul className="sli-tiles">
-            {missing.map((driver) => {
-              const body = (
-                <>
-                  <span className="sli-tile-mark" aria-hidden="true"><Plus size={16} /></span>
-                  <b>{driver.label}</b>
-                  <DriverAmount driver={driver} note={`possibles, soit +${driver.gainPct} %`} masked={masked} />
-                  {onToggle && <em className="sli-tile-cta">Je l'ai</em>}
-                </>
-              );
-              return (
-                <li key={driver.key} className={`off ${onToggle ? "clickable" : ""}`}>
-                  {onToggle
-                    ? <button type="button" className="sli-tile-btn" onClick={() => onToggle(driver.key)} aria-label={`${driver.label} : je l'ai, l'ajouter à mon estimation`} data-testid={`salary-claim-${driver.key}`}>{body}</button>
-                    : body}
-                </li>
-              );
-            })}
-          </ul>)}
-        </>
-      )}
+      {missing.length > 0 && onToggle && <p className="sli-rows-intro">Nous avons raté un atout de votre parcours ? Activez-le pour que votre estimation soit mise à jour.</p>}
+      {lock ? lock(drivers.length, list) : list}
     </div>
   );
 }
@@ -267,8 +250,9 @@ export const SALARY_INSIGHTS_CSS = `
   .sli-seg span.dark{color:var(--deep)}
   .sli-seg-pot{background:repeating-linear-gradient(135deg,#eef6e8 0 6px,#ffffff 6px 12px);outline:2px dashed #9fc792;outline-offset:-2px;border-radius:0 12px 12px 0}
   .sli-seg-cut{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(217,105,61,.85) 0 5px,rgba(217,105,61,.45) 5px 10px)}
-  .sli-legend{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px}
-  .sli-legend li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:start}
+  /* Deux colonnes qui se remplissent l'une après l'autre : chaque ligne garde sa propre hauteur. */
+  .sli-legend{list-style:none;margin:18px 0 0;padding:0;columns:2;column-gap:40px}
+  .sli-legend li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:start;break-inside:avoid;margin-bottom:14px}
   .sli-legend i{width:14px;height:14px;border-radius:4px;margin-top:3px}
   .sli-legend li.cut i{background:#d9693d}
   .sli-legend li.pot i{background:repeating-linear-gradient(135deg,#d6e9cb 0 3px,#fff 3px 6px);outline:1.5px dashed #9fc792}
@@ -277,6 +261,33 @@ export const SALARY_INSIGHTS_CSS = `
   .sli-legend strong{font-size:14px;font-variant-numeric:tabular-nums;color:var(--deep);white-space:nowrap}
   .sli-legend li.cut strong{color:#c0562f}.sli-legend li.pot strong{color:var(--green)}
 
+  .sli-rows-intro{margin:0 0 12px;font-size:15px;color:var(--muted)}
+  .sli-rows-card{border:1px solid #dbe6d4;border-radius:18px;background:#fff;overflow:hidden}
+  .sli-rows{list-style:none;margin:0;padding:0}
+  .sli-row-item + .sli-row-item{border-top:1px solid #edf2ea}
+  .sli-row{display:flex;align-items:center;gap:16px;width:100%;padding:16px 20px;border:0;background:transparent;text-align:left;font:inherit;color:inherit}
+  button.sli-row{cursor:pointer;transition:background-color .15s}
+  button.sli-row:hover{background:#f4faef}
+  button.sli-row:focus-visible{outline:3px solid #9fc792;outline-offset:-3px}
+  .sli-switch{flex:none;width:44px;height:26px;border-radius:999px;background:#d7e0d3;position:relative;transition:background-color .15s}
+  .sli-switch i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);display:grid;place-items:center;color:var(--green);transition:transform .15s}
+  .sli-row-item.found .sli-switch,.sli-row-item.declared .sli-switch{background:var(--green)}
+  .sli-row-item.found .sli-switch i,.sli-row-item.declared .sli-switch i{transform:translateX(18px)}
+  .sli-row-item.found .sli-switch{opacity:.55}
+  button.sli-row:hover .sli-switch{box-shadow:0 0 0 4px #e3f0db}
+  .sli-row-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .sli-row-text b{font-size:15px;color:var(--deep)}
+  .sli-row-text small{font-size:13px;color:var(--muted)}
+  .sli-row-item.missing .sli-row-text small{color:var(--green);font-weight:600}
+  .sli-row-text q{font-size:13px;color:#405b47;font-style:italic;line-height:1.4;quotes:"« " " »";display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .sli-row-amount{flex:none;text-align:right;font-size:18px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--green)}
+  .sli-row-item.missing .sli-row-amount{color:#8a9a8d}
+  .sli-row-amount small{display:block;font-size:12px;font-weight:500;letter-spacing:0;color:var(--muted)}
+  .sli-row-amount .sli-masked{filter:blur(9px)}
+  .sli-rows-total{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;background:#f4faef;border-top:1px solid #dbe6d4}
+  .sli-rows-total span{font-size:15px;font-weight:600;color:var(--deep)}
+  .sli-rows-total strong{font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--green)}
+  @media(max-width:560px){.sli-row{gap:12px;padding:14px 16px}.sli-row-amount{font-size:16px}}
   .sli-tiles-count{margin:0 0 14px;font-size:15px;color:var(--muted)}
   .sli-group-head{margin:0 0 12px}
   .sli-group-head:not(:first-child){margin-top:30px}
@@ -352,7 +363,7 @@ export const SALARY_INSIGHTS_CSS = `
   @media(max-width:820px){.sli-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(max-width:640px){
     .sli-pillars{grid-template-columns:1fr}
-    .sli-legend{grid-template-columns:1fr}
+    .sli-legend{columns:1}
     .sli-compo{padding:16px}.sli-compo-pot{text-align:left}
     .sli-timeline li{grid-template-columns:minmax(0,1fr) 96px;gap:6px 12px}
     .sli-time-bar{grid-column:1 / -1;grid-row:2}

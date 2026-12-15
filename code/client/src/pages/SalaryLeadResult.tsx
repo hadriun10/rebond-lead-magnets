@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useRoute } from "wouter";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import heroBg from "@assets/hero-bg-banner-1774607937452.jpg";
@@ -19,9 +19,8 @@ import {
   formatEuros,
   getSalaryLeadResult,
   isLockedReport,
-  SALARY_LEAD_PENDING_KEY,
-  salaryResultPath,
-  salaryUnlockUrl,
+  getPendingSalaryLeadId, setPendingSalaryLead, clearPendingSalaryLead,
+  getSalaryUnlockContext, salaryCaptureOnce, syncSalaryLeadIdentity, salaryClaimReady,
   rangeBand,
   SALARY_LEAD_PATH,
   SALARY_LEAD_RESULT_ROUTE,
@@ -29,7 +28,7 @@ import {
   type SalaryLeadResult,
 } from "@/lib/salaryLeadJourney";
 
-type Props = { onOpenLogin?: () => void; onOpenRegister?: () => void; isAuthenticated?: boolean };
+type Props = { onOpenLogin?: () => void; onOpenRegister?: () => void; isAuthenticated?: boolean; inApp?: boolean };
 
 const CONFIDENCE = {
   haute: "Estimation fiable",
@@ -37,68 +36,13 @@ const CONFIDENCE = {
   faible: "Estimation approximative",
 } as const;
 
-export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthenticated = false }: Props) {
-  const [, params] = useRoute<{ id: string }>(SALARY_LEAD_RESULT_ROUTE);
-  const id = params?.id ?? "";
-  const [result, setResult] = useState<SalaryLeadResult | null>(() => getSalaryLeadResult(id));
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (result?.id === id) return;
-    const controller = new AbortController();
-    setError("");
-    void (async () => {
-      try {
-        const response = await fetch(`/api/public/salary-lead/${encodeURIComponent(id)}`, { credentials: "include", signal: controller.signal });
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "");
-        setSalaryLeadResult(body as SalaryLeadResult);
-        setResult(body as SalaryLeadResult);
-      } catch (cause: any) {
-        if (!controller.signal.aborted) setError(cause?.message || "Cette estimation est momentanément indisponible. Rechargez la page dans quelques instants.");
-      }
-    })();
-    return () => controller.abort();
-  }, [id, result?.id]);
-
-  useEffect(() => {
-    if (result) capture("salary_lead_result_viewed", { range_band: isLockedReport(result.report) ? "locked" : rangeBand(result.report.range.min), locked: isLockedReport(result.report), confidence: result.report.confidence, source: result.report.source });
-  }, [result?.id]);
-
-  // Déblocage : au retour de la connexion, l'estimation est rattachée au compte puis affichée en entier.
-  const { isAuthenticated: signedIn } = useAuth();
-  const [unlocking, setUnlocking] = useState(false);
-  useEffect(() => {
-    if (!signedIn || !result || !isLockedReport(result.report)) return;
-    let pending = "";
-    try { pending = sessionStorage.getItem(SALARY_LEAD_PENDING_KEY) || ""; } catch { /* stockage indisponible */ }
-    if (pending !== id) return;
-    setUnlocking(true);
-    void (async () => {
-      try {
-        const response = await apiRequest(`/api/salary-lead/${encodeURIComponent(id)}/claim`, { method: "POST" });
-        const full = await response.json();
-        setSalaryLeadResult(full);
-        setResult(full);
-        capture("salary_lead_unlocked", { range_band: rangeBand(full.report.range.min) });
-        // Même événement que les analyses CV et LinkedIn : le compte est rattaché au résultat.
-        capture("salary_lead_account_created", { range_band: rangeBand(full.report.range.min), new_account: sessionStorage.getItem("signupPersonaPending") === "true" || new URLSearchParams(window.location.search).get("signupPersona") === "1" });
-      } catch {
-        capture("salary_lead_claim_failed");
-      } finally {
-        try { sessionStorage.removeItem(SALARY_LEAD_PENDING_KEY); } catch { /* ignoré */ }
-        setUnlocking(false);
-      }
-    })();
-  }, [signedIn, result, id]);
+export function SalaryReportContent({ result, authenticated: isAuthenticated, onUnlock: startUnlock, embedded = false, unlocking = false, error = "", onOpenLogin, onOpenRegister, onRestart }: {
+  result: SalaryLeadResult | null; authenticated: boolean; onUnlock: () => void; embedded?: boolean;
+  fromHistory?: boolean; unlocking?: boolean; error?: string; onOpenLogin?: () => void; onOpenRegister?: () => void; onRestart?: () => void;
+}) {
+  const id = result?.id ?? "";
+  const signedIn = isAuthenticated;
   const gated = Boolean(result && isLockedReport(result.report));
-  // Lien de test « remettre le flou » : uniquement dans l'aperçu local, jamais en ligne.
-  const previewTools = import.meta.env.VITE_SALARY_PREVIEW_TOOLS === "1";
-  const startUnlock = () => {
-    try { sessionStorage.setItem(SALARY_LEAD_PENDING_KEY, id); } catch { /* ignoré */ }
-    capture("salary_lead_unlock_clicked", { method: "linkedin" });
-    window.location.href = salaryUnlockUrl(id);
-  };
   const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`;
   /** Sans compte : la section reste lisible, ses chiffres sont floutés, une pastille débloque. */
   const lock = (label: string, body: ReactNode) => gated ? <LeadLocked label={label} partial onUnlock={startUnlock} className="slr-locked">{body}</LeadLocked> : body;
@@ -112,19 +56,18 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
     return estimateSalary(withClaimedDrivers(original.profile, claimed), original.source);
   }, [original, claimed]);
   const toggleClaim = (key: string) => {
-    setClaimed((current) => {
-      const next = current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
-      capture("salary_lead_driver_claimed", { driver: key, added: !current.includes(key), claimed_count: next.length });
-      return next;
-    });
+    const next = claimed.includes(key) ? claimed.filter((item) => item !== key) : [...claimed, key];
+    capture("salary_lead_driver_claimed", { driver: key, added: !claimed.includes(key), claimed_count: next.length });
+    setClaimed(next);
   };
 
   return (
-    <div className="slr-page">
-      <SEO title="Votre estimation de salaire | Rebond" noindex languageOverride="fr" omitOgLocaleAlternate />
+    <div className={`slr-page replay-mask${embedded ? " slr-embedded" : ""}`}>
+      {!embedded && <SEO title="Votre estimation de salaire | Rebond" noindex languageOverride="fr" omitOgLocaleAlternate />}
       <style>{`
         .slr-page{--ink:#123d28;--deep:#082b1b;--green:#2d9326;--muted:#5d6f60;--line:#dbe3d5;--paper:#fbf8f1;background:var(--paper);color:var(--ink);min-height:100dvh;font-family:Figtree,sans-serif}
         .slr-page *{box-sizing:border-box}
+        .slr-embedded{min-height:0}.slr-embedded .slr-top{margin-top:0;padding-top:56px}
         .slr-top{background:#0b3a13 center/cover no-repeat;margin-top:-85px;padding:140px 24px 0}
         .slr-top-inner{max-width:860px;margin:0 auto}
         .slr-main{max-width:860px;margin:0 auto;padding:0 24px 100px}
@@ -133,6 +76,7 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
         .slr-amount{margin:8px 0 0;font-size:clamp(38px,7vw,76px);line-height:1.05;font-weight:700;letter-spacing:-.05em;color:#fff}
         .slr-amount span{white-space:nowrap}
         .slr-unit{margin:12px 0 0;font-size:17px;color:#e3eedc;line-height:1.5}
+        .slr-variable{margin-top:4px}
         .slr-claimed{margin:12px 0 0;display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:14px;color:#0b3a13;background:#dff1d6;border-radius:12px;padding:8px 14px}
         .slr-claimed button{background:none;border:0;padding:0;font:inherit;font-size:13px;color:#0b3a13;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
         .slr-caveat{margin:8px 0 0;max-width:640px;font-size:13px;line-height:1.5;color:#b9d2b1}
@@ -174,19 +118,19 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
         @media(max-width:520px){.slr-top{padding:110px 16px 0}.slr-main{padding:0 16px 60px}.slr-scale{padding:2px 14px 10px}}
       `}</style>
 
-      {!isAuthenticated && <MarketingNavbar onOpenRegister={onOpenRegister} onOpenLogin={onOpenLogin} />}
+      {!embedded && !isAuthenticated && <MarketingNavbar onOpenRegister={onOpenRegister} onOpenLogin={onOpenLogin} />}
 
       <header className="slr-top" style={{ backgroundImage: `url(${heroBg})` }}>
         <div className="slr-top-inner">
           {!report && !error && <p className="slr-hello" aria-live="polite" style={{ paddingBottom: 60 }}>Ouverture de votre estimation…</p>}
           {report && (
             <section aria-labelledby="slr-title">
-              <p className="slr-hello" id="slr-title">Sur le marché du travail, vous pouvez estimer une rémunération d'approximativement :</p>
+              <p className="slr-hello" id="slr-title">Pour un profil comme le vôtre, les entreprises paient</p>
               {gated ? (
                 <>
                   <p className="slr-amount" data-testid="salary-lead-range" aria-label="Fourchette réservée aux membres"><span className="sli-masked">00 000 €</span> – <span className="sli-masked">00 000 €</span></p>
                   <p className="slr-unit">
-                    brut par an, soit environ <strong><span className="sli-masked">0 000 €</span> à <span className="sli-masked">0 000 €</span> net par mois</strong>
+                    brut fixe par an, hors variable, soit environ <strong><span className="sli-masked">0 000 €</span> à <span className="sli-masked">0 000 €</span> net par mois</strong>
                     {" "}(<span className="sli-masked">0 000 €</span> à <span className="sli-masked">0 000 €</span> brut).
                   </p>
                 </>
@@ -194,18 +138,28 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
                 <>
                   <p className="slr-amount" data-testid="salary-lead-range"><span>{formatEuros(report.range.min)}</span> – <span>{formatEuros(report.range.max)}</span></p>
                   <p className="slr-unit">
-                    brut par an, soit environ <strong>{formatEuros(report.monthly.netMin)} à {formatEuros(report.monthly.netMax)} net par mois</strong>
+                    brut fixe par an, hors variable, soit environ <strong>{formatEuros(report.monthly.netMin)} à {formatEuros(report.monthly.netMax)} net par mois</strong>
                     {" "}({formatEuros(report.monthly.grossMin)} à {formatEuros(report.monthly.grossMax)} brut).
                   </p>
                 </>
               )}
+              {report.withVariable && (
+                <p className="slr-unit slr-variable" data-testid="salary-lead-with-variable">
+                  Avec le variable habituel du métier, comptez environ{" "}
+                  {gated
+                    ? <strong><span className="sli-masked">00 000 €</span> à <span className="sli-masked">00 000 €</span></strong>
+                    : <strong>{formatEuros(report.withVariable.min)} à {formatEuros(report.withVariable.max)}</strong>}
+                  {" "}par an.
+                </p>
+              )}
               <p className="slr-caveat">
-                C'est une estimation, et elle peut se tromper : elle part de ce que montre votre parcours et des moyennes du marché.
-                Le salaire réel dépend aussi de l'entreprise, du poste exact et de votre négociation.
+                C'est un ordre de grandeur, pas une promesse.
+                Le montant réel dépend de l'entreprise, du poste et de votre négociation.
               </p>
               {claimed.length > 0 && original && (
                 <p className="slr-claimed">
                   Avec {claimed.length === 1 ? "l'atout" : `les ${claimed.length} atouts`} que vous avez ajouté{claimed.length > 1 ? "s" : ""} · estimation de départ : {formatEuros(original.range.min)} – {formatEuros(original.range.max)}
+                  <span>Simulation locale non enregistrée.</span>
                   <button type="button" onClick={() => setClaimed([])}>Revenir à l'estimation de départ</button>
                 </p>
               )}
@@ -233,7 +187,7 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
         {error && (
           <section className="slr-empty" role="alert" style={{ marginTop: 40 }}>
             <p style={{ margin: 0 }}>{error}</p>
-            <p style={{ margin: "14px 0 0" }}><Link className="slr-link" href={SALARY_LEAD_PATH}><RotateCcw size={14} /> Refaire mon estimation</Link></p>
+            <p style={{ margin: "14px 0 0" }}><Link className="slr-link" href={SALARY_LEAD_PATH} onClick={onRestart}><RotateCcw size={14} /> Refaire mon estimation</Link></p>
           </section>
         )}
 
@@ -248,7 +202,7 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
             </section>
 
             <section className="slr-block" aria-labelledby="slr-drivers">
-              <h2 id="slr-drivers">Les éléments qui peuvent faire gonfler votre salaire</h2>
+              <h2 id="slr-drivers">Les éléments qui font varier votre estimation</h2>
               <SalaryDrivers
                 drivers={report.drivers}
                 claimed={claimed}
@@ -295,29 +249,101 @@ export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthen
 
             </div>
 
-            {previewTools && !gated && (
-              <p className="slr-test-tools"><a href={`/apercu/deconnexion?returnTo=${encodeURIComponent(salaryResultPath(id))}`}>Mode test : remettre le flou</a></p>
-            )}
             <div className="slr-actions">
               <LeadJobSearch
                 jobTitle={jobSearchTitle(report.role)}
-                signedIn={signedIn || (previewTools && !gated)}
+                signedIn={signedIn}
                 onLocked={() => document.getElementById("slr-unlock")?.scrollIntoView({ behavior: "smooth", block: "center" })}
                 onSearch={(withCity) => capture("salary_lead_job_search_clicked", { range_band: gated ? "locked" : rangeBand(report.range.min), with_city: withCity })}
               />
-              <Link className="slr-link" href={SALARY_LEAD_PATH}><RotateCcw size={14} /> Refaire une estimation</Link>
+              <Link className="slr-link" href={SALARY_LEAD_PATH} onClick={onRestart}><RotateCcw size={14} /> Refaire une estimation</Link>
             </div>
 
             <p className="slr-method">
               Salaire fixe brut annuel en CDI, hors primes, variable et intéressement. Fourchette calculée à partir de notre grille par métier,
-              niveau d’expérience et région ; votre parcours vous place ensuite dans cette fourchette. Le net est une approximation.
+              niveau d’expérience et région, construite sur l’étude Apec 2026 des salaires des cadres. Votre parcours vous place ensuite dans cette fourchette.
+              Le variable habituel vient de la même étude. Le net est une approximation.
               {report.frequentBonuses ? " Dans votre métier, les primes s’ajoutent souvent à ce fixe." : ""}
             </p>
           </>
         )}
       </main>
 
-      {!isAuthenticated && <MarketingFooter onOpenRegister={onOpenRegister} />}
+      {!embedded && !isAuthenticated && <MarketingFooter onOpenRegister={onOpenRegister} />}
     </div>
   );
+}
+
+export default function SalaryLeadResult({ onOpenLogin, onOpenRegister, isAuthenticated = false }: Props) {
+  const [, params] = useRoute<{ id: string }>(SALARY_LEAD_RESULT_ROUTE);
+  const id = params?.id ?? "";
+  const auth = useAuth();
+  const owner = auth.isAuthenticated ? String((auth.user as any)?.id ?? "") : null;
+  const scope = `${owner ?? "anonymous"}:${id}`;
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
+  syncSalaryLeadIdentity(owner);
+  const [state, setState] = useState(() => ({ scope, result: getSalaryLeadResult(id, owner) }));
+  const [error, setError] = useState("");
+  const [claimError, setClaimError] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
+  const attempted = useRef("");
+  const running = useRef(new Set<string>());
+  const result = state.scope === scope ? state.result : null;
+  useEffect(() => {
+    setError(""); setClaimError(false);
+    setState({ scope, result: getSalaryLeadResult(id, owner) });
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`/api/public/salary-lead/${encodeURIComponent(id)}`, { credentials: "include", signal: controller.signal, cache: "no-store" });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Impossible de récupérer cette estimation.");
+        if (controller.signal.aborted || currentScope.current !== scope) return;
+        setSalaryLeadResult(body, owner);
+        setState({ scope, result: body });
+      } catch (cause) {
+        if (!controller.signal.aborted && currentScope.current === scope) setError(cause instanceof Error ? cause.message : "Impossible de récupérer cette estimation.");
+      }
+    })();
+    return () => controller.abort();
+  }, [id, owner, scope]);
+  useEffect(() => {
+    if (!result) return;
+    const locked = isLockedReport(result.report);
+    salaryCaptureOnce("salary_lead_result_viewed", id, { range_band: locked ? "locked" : rangeBand(result.report.range.min), locked, confidence: result.report.confidence, source: result.report.source });
+    if (locked) salaryCaptureOnce("salary_lead_free_result_viewed", id, { source: result.report.source });
+  }, [id, result]);
+  const claim = useCallback(async () => {
+    if (!owner || !salaryClaimReady(auth.user) || !result || !isLockedReport(result.report) || running.current.has(scope)) return;
+    attempted.current = scope; running.current.add(scope);
+    setUnlocking(true); setClaimError(false);
+    try {
+      const response = await apiRequest(`/api/salary-lead/${encodeURIComponent(id)}/claim`, { method: "POST" });
+      const full = await response.json();
+      if (currentScope.current !== scope) return;
+      setSalaryLeadResult(full, owner); setState({ scope, result: full });
+      const context = getSalaryUnlockContext();
+      salaryCaptureOnce("salary_lead_unlocked", `${owner}:${id}`, context);
+      if (getPendingSalaryLeadId() === id) clearPendingSalaryLead();
+    } catch {
+      if (currentScope.current === scope) { setClaimError(true); capture("salary_lead_claim_failed"); }
+    } finally { running.current.delete(scope); if (currentScope.current === scope) setUnlocking(false); }
+  }, [owner, result, scope, id, auth.user]);
+  useEffect(() => {
+    if (getPendingSalaryLeadId() === id && attempted.current !== scope &&
+        salaryClaimReady(auth.user)) void claim();
+  }, [claim, id, scope, auth.user]);
+  const startUnlock = () => {
+    setPendingSalaryLead(id);
+    if (owner) { void claim(); return; }
+    sessionStorage.setItem("signupReturnTo", `/estimation-salaire/resultat/${encodeURIComponent(id)}`);
+    sessionStorage.setItem("salaryLeadUnlockContext", JSON.stringify({ method: "unknown", new_account: false }));
+    capture("salary_lead_unlock_clicked", { method: "modal" });
+    onOpenRegister?.();
+  };
+  return <>
+    {claimError && <div role="alert" className="p-4 text-center"><p>Votre estimation n'a pas pu être débloquée.</p><button onClick={() => void claim()} disabled={unlocking}>Réessayer</button></div>}
+    <SalaryReportContent result={result} authenticated={isAuthenticated || auth.isAuthenticated} onUnlock={startUnlock} unlocking={unlocking} error={error} onOpenLogin={onOpenLogin} onOpenRegister={onOpenRegister} onRestart={() => { if (getPendingSalaryLeadId() === id) clearPendingSalaryLead(); }} />
+  </>;
 }

@@ -1,10 +1,10 @@
 import { CV_ANALYSIS_TITLE, CV_ANALYSIS_DESCRIPTION, CV_ANALYSIS_CANONICAL, CV_ANALYSIS_FAQ_SCHEMA, CV_ANALYSIS_WEB_APPLICATION_SCHEMA } from "./cvAnalysisSeo";
 import { LINKEDIN_ANALYSIS_FAQ_SCHEMA, LINKEDIN_ANALYSIS_WEB_APPLICATION_SCHEMA } from "./linkedinAnalysisSeo";
-import { SALARY_ESTIMATE_CANONICAL, SALARY_ESTIMATE_DESCRIPTION, SALARY_ESTIMATE_FAQ_SCHEMA, SALARY_ESTIMATE_PATH, SALARY_ESTIMATE_TITLE, SALARY_ESTIMATE_WEB_APPLICATION_SCHEMA } from "./salaryEstimateSeo";
 import { RIASEC_TEST_TITLE, RIASEC_TEST_DESCRIPTION, RIASEC_TEST_CANONICAL, RIASEC_TEST_FAQ_SCHEMA, RIASEC_TEST_WEB_APPLICATION_SCHEMA } from "./riasecTestSeo";
+import { SALARY_ESTIMATE_TITLE, SALARY_ESTIMATE_DESCRIPTION, SALARY_ESTIMATE_CANONICAL, SALARY_ESTIMATE_FAQ_SCHEMA, SALARY_ESTIMATE_WEB_APPLICATION_SCHEMA } from "./salaryEstimateSeo";
 import { CV_METIER_PAGES, CV_METIER_HUB_META, CV_METIER_HUB_PATH, CV_METIER_SITE, cvMetierHubSchema, cvMetierPath, cvMetierSchema, cvMetierUrl } from "./cvMetierPages";
 
-export type MarketingRenderer = "home" | "pricing" | "faq" | "about" | "features" | "feature" | "testimonials" | "team" | "press" | "sitemap" | "blog" | "jobs" | "legal" | "terms" | "salesTerms" | "privacy" | "mcp-doc" | "cv";
+export type MarketingRenderer = "home" | "pricing" | "faq" | "about" | "features" | "feature" | "testimonials" | "team" | "press" | "sitemap" | "blog" | "jobs" | "legal" | "terms" | "salesTerms" | "privacy" | "mcp-doc" | "claude" | "cv";
 export interface PublicPageMeta {
   title: string;
   description: string;
@@ -15,7 +15,7 @@ export interface PublicPageMeta {
   featureName?: string;
   jsonLd?: Record<string, unknown> | unknown[];
   suppressKeywords?: boolean;
-  initialBody?: "cv-analysis" | "linkedin-analysis" | "salary-estimate" | "riasec-test";
+  initialBody?: "cv-analysis" | "linkedin-analysis" | "riasec-test" | "salary-estimate";
 }
 export interface ServerPublicPage {
   path: string;
@@ -64,6 +64,16 @@ const CV_METIER_SERVER_PAGES: readonly ServerPublicPage[] = [
  * Ordering preserves the existing sitemap and SSR exports.
  */
 export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
+  {
+    path: "/estimation-salaire",
+    sitemap: { order: 2.5, changefreq: "monthly", priority: "0.8" },
+    meta: {
+      title: SALARY_ESTIMATE_TITLE, description: SALARY_ESTIMATE_DESCRIPTION,
+      canonical: SALARY_ESTIMATE_CANONICAL, h1: "Estimation de salaire gratuite : combien valez-vous sur le marché ?",
+      jsonLd: [SALARY_ESTIMATE_FAQ_SCHEMA, SALARY_ESTIMATE_WEB_APPLICATION_SCHEMA],
+      initialBody: "salary-estimate", suppressKeywords: true,
+    },
+  },
   {
     path: "/",
     sitemap: { order: 0, changefreq: "weekly", priority: "1.0" },
@@ -131,18 +141,6 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
       jsonLd: [LINKEDIN_ANALYSIS_FAQ_SCHEMA, LINKEDIN_ANALYSIS_WEB_APPLICATION_SCHEMA],
       suppressKeywords: true,
       initialBody: "linkedin-analysis",
-    },
-  },
-  {
-    path: SALARY_ESTIMATE_PATH,
-    sitemap: { order: 2.5, changefreq: "monthly", priority: "0.8" },
-    meta: {
-      title: SALARY_ESTIMATE_TITLE,
-      description: SALARY_ESTIMATE_DESCRIPTION,
-      canonical: SALARY_ESTIMATE_CANONICAL,
-      jsonLd: [SALARY_ESTIMATE_FAQ_SCHEMA, SALARY_ESTIMATE_WEB_APPLICATION_SCHEMA],
-      suppressKeywords: true,
-      initialBody: "salary-estimate",
     },
   },
   {
@@ -233,10 +231,10 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
     sitemap: { order: 11, changefreq: "monthly", priority: "0.7" },
     marketingSsr: "feature",
     meta: {
-      title: "Agent de candidature pour préparer ses candidatures | Rebond",
-      description: "L'agent de candidature Rebond aide à mieux cibler et préparer ses candidatures, étape par étape.",
+      title: "Rebond IA pour préparer ses candidatures | Rebond",
+      description: "Rebond IA aide à mieux cibler et préparer ses candidatures, étape par étape.",
       canonical: "https://rebond.pro/fonctionnalites/agent-candidature",
-      featureName: "Mon agent de candidature",
+      featureName: "Rebond IA",
     },
   },
   {
@@ -255,10 +253,10 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
     sitemap: { order: 13, changefreq: "monthly", priority: "0.7" },
     marketingSsr: "feature",
     meta: {
-      title: "Coach IA pour accompagner sa recherche d'emploi | Rebond",
-      description: "Le coach IA Rebond aide à préparer les moments clés de sa recherche d'emploi, sans remplacer son jugement.",
+      title: "Rebond IA pour accompagner sa recherche d'emploi | Rebond",
+      description: "Rebond IA aide à préparer les moments clés de sa recherche d'emploi, sans remplacer son jugement.",
       canonical: "https://rebond.pro/fonctionnalites/coach-ia",
-      featureName: "Mon coach IA",
+      featureName: "Rebond IA",
     },
   },
   {
@@ -267,8 +265,8 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
     marketingSsr: "testimonials", marketingOrder: 5,
     images: [{ path: "/img/og-temoignages.jpg", title: "Témoignages — Rebond" }],
     meta: {
-      title: "Avis Google | Rebond",
-      description: "Consultez les avis publics publiés sur le profil Google Business de Rebond.",
+      title: "Avis Google sur Rebond : les 10 témoignages",
+      description: "Découvrez les avis Google publiés sur Rebond : retours sur le CV, les masterclass, Rebond IA et l'organisation de la recherche d'emploi.",
       canonical: "https://rebond.pro/temoignages",
       ogImage: "https://rebond.pro/img/og-temoignages.jpg",
       jsonLd: {
@@ -279,7 +277,7 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
             "@id": "https://rebond.pro/temoignages/#collectionpage",
             url: "https://rebond.pro/temoignages",
             name: "Avis Google sur Rebond",
-            description: "Consultez les avis publics publiés sur le profil Google Business de Rebond.",
+            description: "Découvrez les avis Google publiés sur Rebond : retours sur le CV, les masterclass, Rebond IA et l'organisation de la recherche d'emploi.",
             inLanguage: "fr-FR",
             mainEntity: { "@id": "https://rebond.pro/#software" },
           },
@@ -342,6 +340,17 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
   { path: "/cgv", marketingSsr: "salesTerms", marketingOrder: 13 },
   { path: "/confidentialite", marketingSsr: "privacy", marketingOrder: 14 },
   { path: "/mcp-doc", marketingSsr: "mcp-doc", marketingOrder: 15 },
+  {
+    path: "/claude",
+    sitemap: { order: 17, changefreq: "monthly", priority: "0.7" },
+    marketingSsr: "claude", marketingOrder: 16,
+    meta: {
+      title: "Rebond dans Claude — offres d’emploi en langage naturel",
+      description: "Recherchez et comparez les offres d’emploi publiques de Rebond directement depuis Claude, sans compte et sans transmettre vos données personnelles.",
+      canonical: "https://rebond.pro/claude",
+      h1: "Rebond dans Claude",
+    },
+  },
   { path: "/emploi/metiers", sitemapFamily: "metiers" },
   ...CV_METIER_SERVER_PAGES,
 ];

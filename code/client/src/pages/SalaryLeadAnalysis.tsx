@@ -17,7 +17,7 @@ import {
   SALARY_ESTIMATE_WEB_APPLICATION_SCHEMA,
 } from "@shared/salaryEstimateSeo";
 import {
-  clearSalaryLeadResult,
+  getSalaryLeadResult, salaryResultPath, salaryCaptureOnce, salaryLeadIdentity,
   rangeBand,
   SALARY_LEAD_ERROR_KEY,
   SALARY_LEAD_LOADING_KEY,
@@ -57,13 +57,13 @@ const CHECKS = ["Gratuit", "CV non conservé"];
 const INPUTS = [
   { title: "Votre métier", text: "Celui que vous exercez vraiment, lu dans vos intitulés et vos missions." },
   { title: "Vos années d'expérience", text: "Comptées poste par poste, chevauchements et stages retirés." },
-  { title: "Votre région", text: "Environ 15 % de plus en Île-de-France, 5 % de plus dans les grandes métropoles." },
+  { title: "Votre région", text: "Environ 12 % de plus en Île-de-France, 5 % de plus dans les grandes métropoles." },
   { title: "Ce qui vous distingue", text: "Encadrement, compétences rares, grands groupes, international : de quoi viser le haut de la fourchette." },
 ];
 
 const SOURCES = [
-  { title: "Les baromètres des cabinets de recrutement", text: "Les études de rémunération 2026 de Hays, Michael Page et Page Personnel, métier par métier." },
-  { title: "Les grilles conventionnelles", text: "Les minima de la convention collective de la Métallurgie 2026 et le SMIC 2026 fixent le plancher." },
+  { title: "L'Apec pour les cadres", text: "Son étude 2026 sur les salaires de 19 000 cadres en poste, métier par métier, selon l'âge et la région." },
+  { title: "Les grilles des autres métiers", text: "Les baromètres 2026 de Hays, Michael Page et Page Personnel, la convention de la Métallurgie et le SMIC 2026." },
   { title: "Votre parcours", text: "Votre CV, ou ce que votre profil LinkedIn affiche publiquement. Nous ne gardons pas votre CV." },
 ];
 
@@ -85,15 +85,20 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
   const [message, setMessage] = useState(readError);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { capture("salary_lead_viewed"); }, []);
+  useEffect(() => { salaryCaptureOnce("salary_lead_viewed", "landing"); }, []);
 
   const run = async (body: FormData | { profile: string }, source: Mode) => {
     if (analysisInFlight) return;
     analysisInFlight = true;
+    const requestOwner = salaryLeadIdentity();
     setMessage("");
-    clearSalaryLeadResult();
+    const previousId = getSalaryLeadResult()?.id;
+    const analysisId = crypto.randomUUID();
+    sessionStorage.setItem("salaryLeadRecoveryId", analysisId);
+    if (body instanceof FormData) body.append("analysisId", analysisId);
+    else body = { ...body, analysisId } as typeof body;
     sessionStorage.removeItem(SALARY_LEAD_ERROR_KEY);
-    sessionStorage.setItem(SALARY_LEAD_LOADING_KEY, JSON.stringify({ startedAt: Date.now(), source }));
+    sessionStorage.setItem(SALARY_LEAD_LOADING_KEY, JSON.stringify({ startedAt: Date.now(), source, previousId, analysisId }));
     capture("salary_lead_analysis_started", { source });
     const startedAt = performance.now();
     setLocation(SALARY_LEAD_LOADING_PATH);
@@ -115,7 +120,8 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
         throw error;
       }
       const result = payload as SalaryLeadResult;
-      setSalaryLeadResult(result);
+      setSalaryLeadResult(result, requestOwner);
+      sessionStorage.setItem("lastSalaryLeadId", result.id);
       sessionStorage.removeItem(SALARY_LEAD_LOADING_KEY);
       const elapsed = performance.now() - startedAt;
       capture("salary_lead_analysis_succeeded", {
@@ -157,15 +163,16 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
         body: JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim() }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "");
+      if (!response.ok) throw Object.assign(new Error(typeof body.error === "string" ? body.error : ""), { status: response.status });
       const profiles: Found[] = Array.isArray(body.profiles) ? body.profiles : [];
       setResults(profiles);
       setSearchState(profiles.length ? "results" : "empty");
       capture("salary_lead_search_succeeded", { result_count: profiles.length });
+      if (!profiles.length) capture("salary_lead_search_failed", { error_type: "no_results" });
     } catch (error: any) {
       setSearchState("error");
       setMessage(error?.message || "La recherche n’a pas abouti. Collez l’adresse de votre profil, onglet « Par lien ».");
-      capture("salary_lead_search_failed");
+      capture("salary_lead_search_failed", { error_type: error?.status === 429 ? "rate_limit" : error?.status >= 500 ? "unavailable" : error?.status ? "validation" : "unavailable" });
     }
   };
 
@@ -201,7 +208,9 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
         .sla-page{--ink:#123d28;--deep:#082b1b;--green:#2d9326;--lime:#dff1c9;--paper:#fbf8f1;background:var(--paper);color:var(--ink);min-height:100dvh;font-family:Figtree,sans-serif}
         .sla-page *{box-sizing:border-box}
         .sla-main{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:0 24px 100px}
-        .sla-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 24px;align-items:stretch;margin-top:-116px}
+        .sla-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 24px;align-items:stretch;margin-top:-56px}
+        /* Titre long : deux lignes équilibrées plutôt qu'un mot seul à la ligne. */
+        .sla-page-hero h1{text-wrap:balance;font-size:clamp(28px,3.4vw,46px);line-height:1.12}
         /* Le formulaire et l'exemple partagent la même ligne : ils finissent à la même hauteur. Les garanties passent dessous. */
         .sla-left{display:contents}
         .sla-tool{grid-column:1;grid-row:1}
@@ -260,18 +269,19 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
         .sla-faq h3{margin:0 0 8px;font-size:17px}
         .sla-faq p{margin:0;line-height:1.65;color:#5d6f60}
         .sla-link{color:var(--ink);text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:6px;font-size:15px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
-        @media(max-width:1359px){.sla-hero{margin-top:-72px}}
-        @media(max-width:900px){.sla-hero{grid-template-columns:1fr;margin-top:-66px}.sla-tool,.sla-checks,.sla-example{grid-column:1;grid-row:auto}.sla-inputs{grid-template-columns:1fr}.sla-section{padding-top:64px}}
-        @media(max-width:520px){.sla-main{padding:0 16px 60px}.sla-hero{margin-top:-72px}.sla-tool,.sla-example{padding:18px}}
+        @media(max-width:1359px){.sla-hero{margin-top:-40px}}
+        @media(max-width:900px){.sla-hero{grid-template-columns:1fr;margin-top:-66px}.sla-tool,.sla-checks,.sla-example{grid-column:1;grid-row:auto}.sla-inputs{grid-template-columns:1fr}.sla-section{padding-top:64px}.sla-hero{margin-top:-32px}}
+        @media(max-width:520px){.sla-main{padding:0 16px 60px}.sla-hero{margin-top:-32px}.sla-tool,.sla-example{padding:18px}}
       `}</style>
 
       <MarketingNavbar onOpenRegister={onOpenRegister} onOpenLogin={onOpenLogin} />
       <MarketingPageHero
         maxWidth={1120}
         dense
-        title="Quel salaire valez-vous sur le marché de l'emploi ?"
+        className="sla-page-hero"
+        title="Estimation de salaire gratuite : combien valez-vous sur le marché ?"
         titleTestId="title-salary-estimate"
-        subtitle="Déposez votre CV ou votre profil LinkedIn : en moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et sur quoi négocier."
+        subtitle="Déposez votre CV ou votre profil LinkedIn. En moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et sur quoi négocier."
       />
 
       <main id="main-content" className="sla-main">
@@ -392,7 +402,9 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
                 </div>
               )}
 
-              {message && <p className="sla-error" role="alert" data-testid="salary-lead-error">{message}</p>}
+              {message && <><p className="sla-error" role="alert" data-testid="salary-lead-error">{message}</p>
+                {(sessionStorage.getItem("lastSalaryLeadId") || sessionStorage.getItem("salaryLeadRecoveryId")) && <Link className="underline" href={salaryResultPath(sessionStorage.getItem("lastSalaryLeadId") || sessionStorage.getItem("salaryLeadRecoveryId")!)}>Revenir à mon estimation</Link>}
+              </>}
             </div>
             <div className="sla-checks">
               {CHECKS.map((check) => <span key={check}><Check size={15} aria-hidden="true" />{check}</span>)}

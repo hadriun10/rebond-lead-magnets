@@ -13,8 +13,9 @@ L'estimation de salaire (`/estimation-salaire`) est déjà en ligne. Ce paquet l
    Montants masqués sans compte, comme le reste.
 4. **Textes revus avec le client** : titre de la page, balise title, meta description, phrases
    autour du chiffre, section des atouts, sources citant l'Apec.
-5. **Trois conseils pour négocier** : nouveau bloc dans le rapport (chiffre à annoncer, fixe puis
-   variable, ne pas donner son salaire actuel), calculé sur le rapport, sans appel IA. La page
+5. **Trois conseils pour négocier** : nouveau bloc dans le rapport (cible et plancher, prétentions en
+   fourchette brut annuel fixe, réponse sur le salaire actuel), alignés sur la masterclass « Négocier son
+   salaire », calculés sur le rapport, sans appel IA, suivis d'un lien vers cette masterclass. La page
    d'accueil l'annonce dans une nouvelle section « Prétentions salariales : comment négocier son salaire ».
 7. **SEO** : balise title et meta description sur « simulateur de salaire » et « Apec », 5 nouvelles
    questions dans la FAQ (Apec, cadre débutant, prétentions salariales, négocier son salaire,
@@ -79,7 +80,7 @@ Tout est dans le dépôt GitHub public https://github.com/hadriun10/rebond-lead-
    - la section « Les éléments qui font varier votre estimation » : une seule liste en lignes avec interrupteurs et un total. Clique un atout éteint : il s'allume, passe en « Ajouté par vous », et la fourchette et le total changent. Reclique : tout revient comme avant ;
    - pour un métier commercial ou de direction, la ligne « Avec le variable habituel du métier, comptez environ … par an. » s'affiche sous la fourchette. Pour un développeur, elle ne s'affiche pas ;
    - sans compte, les montants (y compris ceux de cette ligne) sont floutés ;
-   - le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, montants visibles avec compte et floutés sans compte ; sur l'accueil, la section « Prétentions salariales : comment négocier son salaire » apparaît entre les critères et les sources ;
+   - le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, montants visibles avec compte et floutés sans compte, suivi du lien « Suivre la masterclass » qui ouvre /app/learn/entretien/negociation/nego-intro (après connexion pour un visiteur) ; sur l'accueil, la section « Prétentions salariales : comment négocier son salaire » apparaît entre les critères et les sources ;
    - la FAQ affiche les 5 nouvelles questions (Apec, cadre débutant, prétentions salariales, négocier son salaire, augmentation) ;
    - le titre de l'accueil tient sur deux lignes sans cacher le sous-titre, en 1280 px et en 390 px.
 4. Prends des captures de l'accueil et du résultat, en 1280 px et en 390 px, et compare-les à celles du dossier captures/. Seuls les montants peuvent différer. Tout autre écart visible est un bug à corriger.
@@ -116,7 +117,7 @@ Termine par un compte rendu :
 | `shared/serverPublicPages.ts` | H1 de la page dans le plan du site |
 | `tests/salaryLeadEngine.test.ts` | 3 tests du variable (affiché, absent, masqué sans compte) |
 | `tests/salaryLeadFidelity.test.ts` | Nouveau H1, empreinte de la nouvelle grille |
-| `tests/salaryLeadNegotiation.test.tsx` | **Nouveau fichier** : 3 tests du bloc de négociation (conseils complets, métier sans variable, montants cachés sans compte) |
+| `tests/salaryLeadNegotiation.test.tsx` | **Nouveau fichier** : 3 tests du bloc de négociation (conseils et lien masterclass, métier sans variable, montants cachés sans compte) |
 
 ### Les textes, mot pour mot
 
@@ -139,7 +140,7 @@ n'a été perdu ou reformulé. **Ne rien reformuler.**
 | Légende de la barre de calcul, dernière ligne | Ce que vous ajouteriez en les rendant visibles | **Ce que vous gagneriez avec ces atouts** |
 | Titre de la section des atouts | Les éléments qui peuvent faire gonfler votre salaire | **Les éléments qui font varier votre estimation** |
 | Phrase sous ce titre | (deux groupes avec leurs propres titres et phrases) | **Nous avons raté un atout de votre parcours ? Activez-le pour que votre estimation soit mise à jour.** |
-| Accueil (+ HTML robots), nouvelle section | — | Titre **Prétentions salariales : comment négocier son salaire** ; phrase **Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.** ; trois cartes : **Le chiffre à annoncer** / **Vos prétentions salariales, dans le haut de votre fourchette, pour garder de la marge face au recruteur.** — **Le fixe, puis le variable** / **Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord.** — **Votre salaire actuel** / **Pourquoi ne pas le donner en entretien, et quoi répondre à la place.** |
+| Accueil (+ HTML robots), nouvelle section | — | Titre **Prétentions salariales : comment négocier son salaire** ; phrase **Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.** ; trois cartes : **Votre cible et votre plancher** / **Le salaire à viser et celui sous lequel ne pas descendre, calculés sur votre profil.** — **Vos prétentions salariales** / **Une fourchette en brut annuel fixe, prête à dire au recruteur.** — **Votre salaire actuel** / **Quoi répondre si on vous le demande, pour recentrer sur vos attentes.** ; puis la phrase **Pour décoder une offre et répondre aux objections, suivez notre masterclass « Négocier son salaire ».** (le titre de la masterclass est un lien vers `/app/learn/entretien/negociation/nego-intro`) |
 | FAQ (accueil + HTML robots + données structurées FAQPage) | « Comment négocier avec cette estimation ? » | Question retirée. **5 nouvelles questions**, texte exact dans `shared/salaryEstimateSeo.ts` : « Ce simulateur de salaire utilise-t-il les données de l'Apec ? », « Quel est le salaire d'un cadre débutant ? », « Quelles prétentions salariales annoncer ? », « Comment négocier son salaire en entretien ? », « Comment demander une augmentation de salaire ? » |
 | Résultat, nouvelle section (après les atouts) | — | Titre **Trois conseils pour négocier votre salaire**, puis les trois conseils décrits dans « Le bloc de négociation » ci-dessous |
 | Note de méthode en bas du résultat | … calculée à partir de notre grille par métier, niveau d'expérience et région ; … | **… construite sur l'étude Apec 2026 des salaires des cadres. Votre parcours vous place ensuite dans cette fourchette. Le variable habituel vient de la même étude. Le net est une approximation.** |
@@ -177,22 +178,34 @@ sous-titre (marges `.sla-hero` réduites, classe `sla-page-hero`).
 
 ### Le bloc de négociation (rapport)
 
+Les conseils suivent la méthode du module **« Négocier son salaire »** de la masterclass « Réussir
+ses entretiens » (`/app/learn/entretien/negociation/nego-intro`) : cible et plancher, prétentions
+en fourchette brut annuel fixe, réponse sur le salaire actuel. Mêmes mots, mêmes phrases types.
+
 Composant `SalaryNegotiation` (`SalaryLeadInsights.tsx`), placé dans `SalaryLeadResult.tsx` juste
-après la section des atouts et avant le bloc masterclass. Trois cartes numérotées, côte à côte en
-ordinateur, empilées en mobile. Les textes sont calculés à partir du rapport :
+après la section des atouts et avant le bloc masterclass général. Trois cartes numérotées, côte à
+côte en ordinateur, empilées en mobile, chiffrées avec le rapport :
 
-1. **Annoncez votre chiffre en premier** — « Visez **[haut de la fourchette]** brut par an. Le
-   recruteur négocie toujours à la baisse. Partir du haut de votre fourchette vous laisse de la marge. »
-2. Si le métier a un variable habituel (`report.withVariable`) : **Négociez le fixe avant le
-   variable** — « Dans votre métier, le variable tourne autour de **[montant]** par an. Il dépend
-   d'objectifs et n'est jamais garanti. Obtenez d'abord le bon fixe, puis discutez des objectifs. »
-   Sinon : **Négociez le fixe avant les avantages** — « Le fixe sert de base à vos augmentations et
-   à votre prochain salaire. Les primes, le télétravail ou les congés se discutent ensuite. »
-3. **Ne donnez pas votre salaire actuel** — « Si on vous le demande, répondez par votre prétention,
-   soit **[haut de la fourchette]** brut par an. Votre salaire passé ne fixe pas votre valeur sur le
-   marché. »
+1. **Fixez votre cible et votre plancher** — « Votre cible est de **[haut de la fourchette]** brut
+   annuel fixe. Votre plancher est de **[bas de la fourchette]**, le bas de votre fourchette.
+   Décidez aussi de votre seuil de refus, le montant sous lequel vous déclinez l'offre. »
+2. **Annoncez une fourchette, en brut annuel fixe** — « « Je vise entre **[cible]** et **[cible
+   + 8 %, arrondi au millier]** brut annuel fixe, selon le package. Quelle est la fourchette prévue
+   pour le poste ? » Le bas de votre fourchette correspond à votre cible. » Si le métier a un
+   variable habituel, la carte ajoute « Le variable de votre métier, environ **[montant]** par an,
+   se discute ensuite avec le reste du package. »
+3. **Recentrez si on vous demande votre salaire actuel** — « « Mon salaire actuel correspond à un
+   autre périmètre. Pour ce poste, mes attentes se situent entre **[cible]** et **[cible + 8 %]**. »
+   Votre salaire passé ne fixe pas votre valeur sur le marché. »
 
-Sans compte : les textes restent visibles, **les montants sont floutés**.
+Sous les trois cartes, **un lien vers la masterclass** (bandeau vert clair) : titre « Masterclass
+« Négocier son salaire » », texte « Décodez une offre, répondez aux objections du recruteur et
+entraînez-vous face à Rebond IA. », bouton « Suivre la masterclass ». Lien relatif
+`/app/learn/entretien/negociation/nego-intro` : un visiteur sans compte passe par la connexion
+puis arrive sur la masterclass. Événement PostHog `salary_lead_negotiation_masterclass_clicked`
+(`{ locked }` dans le rapport, `{ from: "landing" }` sur l'accueil).
+
+Sans compte : les textes restent visibles, **les montants sont floutés**, le lien reste actif.
 
 ### 2. Vérifier
 

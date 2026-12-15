@@ -8,6 +8,7 @@ import { MarketingPageHero } from "@/components/MarketingPageHero";
 import { Button } from "@/components/ui/button";
 import { SalaryLeadScale } from "@/components/SalaryLeadScale";
 import { capture } from "@/lib/posthog";
+import { NEGOTIATION_MASTERCLASS_URL } from "@/components/SalaryLeadInsights";
 import {
   SALARY_ESTIMATE_CANONICAL,
   SALARY_ESTIMATE_DESCRIPTION,
@@ -62,9 +63,9 @@ const INPUTS = [
 ];
 
 const NEGOTIATION = [
-  { title: "Le chiffre à annoncer", text: "Vos prétentions salariales, dans le haut de votre fourchette, pour garder de la marge face au recruteur." },
-  { title: "Le fixe, puis le variable", text: "Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord." },
-  { title: "Votre salaire actuel", text: "Pourquoi ne pas le donner en entretien, et quoi répondre à la place." },
+  { title: "Votre cible et votre plancher", text: "Le salaire à viser et celui sous lequel ne pas descendre, calculés sur votre profil." },
+  { title: "Vos prétentions salariales", text: "Une fourchette en brut annuel fixe, prête à dire au recruteur." },
+  { title: "Votre salaire actuel", text: "Quoi répondre si on vous le demande, pour recentrer sur vos attentes." },
 ];
 
 const SOURCES = [
@@ -269,6 +270,7 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
         .sla-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px;max-width:900px}
         .sla-inputs b{display:block;font-size:17px;color:var(--deep);margin-bottom:6px}
         .sla-inputs p{margin:0;font-size:15px;line-height:1.55;color:#5d6f60}
+        .sla-nego-more{margin:22px 0 0;font-size:16px;color:#5d6f60}.sla-nego-more a{color:var(--green);font-weight:700;text-underline-offset:3px}
         .sla-sources-intro{margin:-12px 0 26px;font-size:16px;line-height:1.55;color:#5d6f60;max-width:720px}
         .sla-faq{display:grid;gap:0;max-width:820px;border-top:1px solid #dbe3d5}
         .sla-faq article{padding:20px 0;border-bottom:1px solid #dbe3d5}
@@ -443,6 +445,10 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
           <div className="sla-inputs">
             {NEGOTIATION.map((tip) => <div key={tip.title}><b>{tip.title}</b><p>{tip.text}</p></div>)}
           </div>
+          <p className="sla-nego-more">
+            Pour décoder une offre et répondre aux objections, suivez notre masterclass{" "}
+            <a href={NEGOTIATION_MASTERCLASS_URL} onClick={() => capture("salary_lead_negotiation_masterclass_clicked", { from: "landing" })}>« Négocier son salaire »</a>.
+          </p>
         </section>
 
         <section className="sla-section" aria-labelledby="sla-sources-title">

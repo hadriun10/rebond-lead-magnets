@@ -20,28 +20,30 @@ const profile = (overrides: Partial<SalaryProfile> = {}): SalaryProfile => ({
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[ \n\t]+/g, " ");
 
 describe("conseils de négociation du rapport", () => {
-  it("donne le chiffre à annoncer, le variable du métier et la réponse sur le salaire actuel", () => {
+  it("donne la cible, le plancher, la fourchette à annoncer et la réponse sur le salaire actuel", () => {
     const report = estimateSalary(profile(), "cv", NOW);
-    const html = text(renderToStaticMarkup(<SalaryNegotiation report={report} />));
-    expect(html).toContain(`Visez ${formatEuros(report.range.max)}`);
-    expect(html).toContain("Négociez le fixe avant le variable");
+    const markup = renderToStaticMarkup(<SalaryNegotiation report={report} />);
+    const html = text(markup);
+    expect(html).toContain(`Votre cible est de ${formatEuros(report.range.max)} brut annuel fixe`);
+    expect(html).toContain(`Votre plancher est de ${formatEuros(report.range.min)}`);
+    expect(html).toContain(`Je vise entre ${formatEuros(report.range.max)} et`);
     expect(html).toContain(formatEuros(report.withVariable!.min - report.range.min));
-    expect(html).toContain("Ne donnez pas votre salaire actuel");
-    expect(html).toContain(`soit ${formatEuros(report.range.max)} brut par an`);
+    expect(html).toContain("Mon salaire actuel correspond à un autre périmètre");
+    expect(markup).toContain('href="/app/learn/entretien/negociation/nego-intro"');
   });
 
-  it("parle des avantages, pas du variable, quand le métier n'en a pas", () => {
+  it("ne parle pas de variable quand le métier n'en a pas", () => {
     const report = estimateSalary(profile({ metierKey: "developpeur", metierLabel: "Développeuse", headline: "Développeuse" }), "cv", NOW);
     const html = text(renderToStaticMarkup(<SalaryNegotiation report={report} />));
     expect(report.withVariable).toBeNull();
-    expect(html).toContain("Négociez le fixe avant les avantages");
-    expect(html).not.toContain("Négociez le fixe avant le variable");
+    expect(html).not.toContain("Le variable de votre métier");
   });
 
-  it("ne montre aucun montant sans compte", () => {
+  it("ne montre aucun montant sans compte, mais garde le lien vers la masterclass", () => {
     const report = estimateSalary(profile(), "cv", NOW);
     const html = text(renderToStaticMarkup(<SalaryNegotiation report={publicSalaryPreview(report)} masked />));
     expect(html).not.toContain(formatEuros(report.range.max));
-    expect(html).toContain("Annoncez votre chiffre en premier");
+    expect(html).toContain("Fixez votre cible et votre plancher");
+    expect(html).toContain("Suivre la masterclass");
   });
 });

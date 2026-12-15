@@ -17,10 +17,11 @@ export function salaryEstimateInitialHtml(): string {
     <h2>Prétentions salariales : comment négocier son salaire</h2>
     <p>Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.</p>
     <ul>
-      <li>Le chiffre à annoncer. Vos prétentions salariales, dans le haut de votre fourchette, pour garder de la marge face au recruteur.</li>
-      <li>Le fixe, puis le variable. Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord.</li>
-      <li>Votre salaire actuel. Pourquoi ne pas le donner en entretien, et quoi répondre à la place.</li>
+      <li>Votre cible et votre plancher. Le salaire à viser et celui sous lequel ne pas descendre, calculés sur votre profil.</li>
+      <li>Vos prétentions salariales. Une fourchette en brut annuel fixe, prête à dire au recruteur.</li>
+      <li>Votre salaire actuel. Quoi répondre si on vous le demande, pour recentrer sur vos attentes.</li>
     </ul>
+    <p>Pour décoder une offre et répondre aux objections, suivez notre masterclass <a href="/app/learn/entretien/negociation/nego-intro">« Négocier son salaire »</a>.</p>
     <h2>D'où viennent nos chiffres</h2>
     <p>Nous croisons uniquement des données publiques. L'IA lit votre parcours mais ne fixe aucun montant.</p>
     <ul>

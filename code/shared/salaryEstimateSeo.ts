@@ -32,11 +32,11 @@ export const SALARY_ESTIMATE_FAQS = [
   },
   {
     question: "Quelles prétentions salariales annoncer ?",
-    answer: "Un montant brut annuel précis, pris dans le haut de votre fourchette, pour garder de la marge pendant la négociation. Si le poste comporte un variable, séparez le fixe et le variable. Votre estimation vous donne ce chiffre.",
+    answer: "Une fourchette en brut annuel fixe, dont le bas correspond à votre cible. Par exemple « Je vise entre 60 et 65 000 € brut annuel fixe, selon le package. Quelle est la fourchette prévue pour le poste ? ». Votre estimation vous donne votre cible et votre plancher.",
   },
   {
     question: "Comment négocier son salaire en entretien ?",
-    answer: "Annoncez votre chiffre en premier, dans le haut de votre fourchette. Négociez le fixe avant le variable ou les avantages. Ne donnez pas votre salaire actuel, qui ne reflète pas votre valeur sur le marché.",
+    answer: "Fixez d'abord votre cible, votre plancher et votre seuil de refus. Annoncez une fourchette en brut annuel fixe. Si on vous demande votre salaire actuel, recentrez sur vos attentes pour ce poste. Demandez toujours l'offre complète par écrit avant de répondre. Notre masterclass « Négocier son salaire » détaille la méthode.",
   },
   {
     question: "Comment demander une augmentation de salaire ?",

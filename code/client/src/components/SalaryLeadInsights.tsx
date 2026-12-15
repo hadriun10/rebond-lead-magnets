@@ -154,41 +154,52 @@ export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false,
   );
 }
 
+/** Module « Négocier son salaire » de la masterclass « Réussir ses entretiens ». */
+export const NEGOTIATION_MASTERCLASS_URL = "/app/learn/entretien/negociation/nego-intro";
+
 /**
- * Trois conseils pour négocier, tirés du rapport : le chiffre à annoncer, l'ordre fixe puis
- * variable, et ne pas donner son salaire actuel. Aucun appel IA de plus.
+ * Trois conseils pour négocier, alignés sur la masterclass « Négocier son salaire » : cible et
+ * plancher, prétentions en fourchette brut annuel fixe, réponse sur le salaire actuel.
+ * Chiffrés avec le rapport, sans appel IA. Suivis d'un lien vers la masterclass.
  */
-export function SalaryNegotiation({ report, masked = false }: { report: SalaryLeadReport; masked?: boolean }) {
+export function SalaryNegotiation({ report, masked = false, onMasterclassClick }: { report: SalaryLeadReport; masked?: boolean; onMasterclassClick?: () => void }) {
   const amount = (value: number, fake = "00 000 €") => masked ? <Masked>{fake}</Masked> : <strong>{formatEuros(value)}</strong>;
+  const target = report.range.max;
+  // La fourchette annoncée part de la cible : son bas est déjà le chiffre visé.
+  const announcedTop = Math.round((report.range.max * 1.08) / 1000) * 1000;
   const variable = report.withVariable ? report.withVariable.min - report.range.min : 0;
   const tips: Array<{ title: string; text: ReactNode }> = [
     {
-      title: "Annoncez votre chiffre en premier",
-      text: <>Visez {amount(report.range.max)} brut par an. Le recruteur négocie toujours à la baisse. Partir du haut de votre fourchette vous laisse de la marge.</>,
+      title: "Fixez votre cible et votre plancher",
+      text: <>Votre cible est de {amount(target)} brut annuel fixe. Votre plancher est de {amount(report.range.min)}, le bas de votre fourchette. Décidez aussi de votre seuil de refus, le montant sous lequel vous déclinez l'offre.</>,
     },
-    report.withVariable
-      ? {
-          title: "Négociez le fixe avant le variable",
-          text: <>Dans votre métier, le variable tourne autour de {amount(variable, "00 000 €")} par an. Il dépend d'objectifs et n'est jamais garanti. Obtenez d'abord le bon fixe, puis discutez des objectifs.</>,
-        }
-      : {
-          title: "Négociez le fixe avant les avantages",
-          text: <>Le fixe sert de base à vos augmentations et à votre prochain salaire. Les primes, le télétravail ou les congés se discutent ensuite.</>,
-        },
     {
-      title: "Ne donnez pas votre salaire actuel",
-      text: <>Si on vous le demande, répondez par votre prétention, soit {amount(report.range.max)} brut par an. Votre salaire passé ne fixe pas votre valeur sur le marché.</>,
+      title: "Annoncez une fourchette, en brut annuel fixe",
+      text: <>« Je vise entre {amount(target)} et {amount(announcedTop)} brut annuel fixe, selon le package. Quelle est la fourchette prévue pour le poste ? » Le bas de votre fourchette correspond à votre cible.{report.withVariable ? <> Le variable de votre métier, environ {amount(variable)} par an, se discute ensuite avec le reste du package.</> : null}</>,
+    },
+    {
+      title: "Recentrez si on vous demande votre salaire actuel",
+      text: <>« Mon salaire actuel correspond à un autre périmètre. Pour ce poste, mes attentes se situent entre {amount(target)} et {amount(announcedTop)}. » Votre salaire passé ne fixe pas votre valeur sur le marché.</>,
     },
   ];
   return (
-    <ol className="sli-nego">
-      {tips.map((tip, index) => (
-        <li key={tip.title}>
-          <span className="sli-nego-num" aria-hidden="true">{index + 1}</span>
-          <div><b>{tip.title}</b><p>{tip.text}</p></div>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol className="sli-nego">
+        {tips.map((tip, index) => (
+          <li key={tip.title}>
+            <span className="sli-nego-num" aria-hidden="true">{index + 1}</span>
+            <div><b>{tip.title}</b><p>{tip.text}</p></div>
+          </li>
+        ))}
+      </ol>
+      <a className="sli-nego-cta" href={NEGOTIATION_MASTERCLASS_URL} onClick={onMasterclassClick} data-testid="salary-negotiation-masterclass">
+        <span>
+          <b>Masterclass « Négocier son salaire »</b>
+          <small>Décodez une offre, répondez aux objections du recruteur et entraînez-vous face à Rebond IA.</small>
+        </span>
+        <em>Suivre la masterclass</em>
+      </a>
+    </>
   );
 }
 
@@ -306,7 +317,13 @@ export const SALARY_INSIGHTS_CSS = `
   .sli-nego p{margin:0;font-size:14px;line-height:1.5;color:#405b47}
   .sli-nego p strong{color:var(--deep);font-variant-numeric:tabular-nums}
   .sli-nego .sli-masked{filter:blur(7px)}
-  @media(max-width:820px){.sli-nego{grid-template-columns:1fr}}
+  .sli-nego-cta{margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-radius:18px;background:#eaf6e2;border:1px solid #bfdcae;color:inherit;text-decoration:none;transition:background-color .15s}
+  .sli-nego-cta:hover{background:#dff0d3}
+  .sli-nego-cta:focus-visible{outline:3px solid #9fc792;outline-offset:2px}
+  .sli-nego-cta b{display:block;font-size:16px;color:var(--deep)}
+  .sli-nego-cta small{display:block;margin-top:3px;font-size:14px;color:#405b47}
+  .sli-nego-cta em{flex:none;font-style:normal;font-weight:700;font-size:14px;color:#fff;background:var(--green);border-radius:999px;padding:9px 16px}
+  @media(max-width:820px){.sli-nego{grid-template-columns:1fr}.sli-nego-cta{flex-direction:column;align-items:flex-start}}
   .sli-rows-intro{margin:0 0 12px;font-size:15px;color:var(--muted)}
   .sli-rows-card{border:1px solid #dbe6d4;border-radius:18px;background:#fff;overflow:hidden}
   .sli-rows{list-style:none;margin:0;padding:0}

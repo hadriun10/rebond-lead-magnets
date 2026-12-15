@@ -154,6 +154,54 @@ export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false,
   );
 }
 
+/**
+ * Trois conseils pour négocier, tirés du rapport : le chiffre à annoncer, l'ordre fixe puis
+ * variable, et les atouts qui justifient le haut de la fourchette. Aucun appel IA de plus.
+ */
+export function SalaryNegotiation({ report, claimed = [], masked = false }: { report: SalaryLeadReport; claimed?: string[]; masked?: boolean }) {
+  const amount = (value: number, fake = "00 000 €") => masked ? <Masked>{fake}</Masked> : <strong>{formatEuros(value)}</strong>;
+  const variable = report.withVariable ? report.withVariable.min - report.range.min : 0;
+  const assets = report.drivers
+    .filter((driver) => driver.present || claimed.includes(driver.key))
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, 2);
+  const assetsGain = assets.reduce((sum, driver) => sum + Math.max(driver.gain, 0), 0);
+  const tips: Array<{ title: string; text: ReactNode }> = [
+    {
+      title: "Annoncez votre chiffre en premier",
+      text: <>Visez {amount(report.range.max)} brut par an. Le recruteur négocie toujours à la baisse. Partir du haut de votre fourchette vous laisse de la marge.</>,
+    },
+    report.withVariable
+      ? {
+          title: "Négociez le fixe avant le variable",
+          text: <>Dans votre métier, le variable tourne autour de {amount(variable, "00 000 €")} par an. Il dépend d'objectifs et n'est jamais garanti. Obtenez d'abord le bon fixe, puis discutez des objectifs.</>,
+        }
+      : {
+          title: "Négociez le fixe avant les avantages",
+          text: <>Le fixe sert de base à vos augmentations et à votre prochain salaire. Les primes, le télétravail ou les congés se discutent ensuite.</>,
+        },
+    assets.length
+      ? {
+          title: "Justifiez votre chiffre par vos atouts",
+          text: <>{assets.map((driver) => driver.label.toLowerCase()).join(" et ").replace(/^./, (c) => c.toUpperCase())} {assets.length > 1 ? "valent" : "vaut"} environ {amount(assetsGain, "0 000 €")} par an sur le marché. Préparez un exemple précis pour {assets.length > 1 ? "chacun" : "le prouver"}.</>,
+        }
+      : {
+          title: "Justifiez votre chiffre par vos résultats",
+          text: <>Préparez deux résultats chiffrés de vos derniers postes. Ce sont eux qui font accepter le haut de la fourchette.</>,
+        },
+  ];
+  return (
+    <ol className="sli-nego">
+      {tips.map((tip, index) => (
+        <li key={tip.title}>
+          <span className="sli-nego-num" aria-hidden="true">{index + 1}</span>
+          <div><b>{tip.title}</b><p>{tip.text}</p></div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const PILLAR_ICONS: Record<string, typeof Target> = {
   role: Target, seniority: Award, scope: Layers, skills: TrendingUp, employers: Building2, proof: Briefcase,
 };
@@ -261,6 +309,14 @@ export const SALARY_INSIGHTS_CSS = `
   .sli-legend strong{font-size:14px;font-variant-numeric:tabular-nums;color:var(--deep);white-space:nowrap}
   .sli-legend li.cut strong{color:#c0562f}.sli-legend li.pot strong{color:var(--green)}
 
+  .sli-nego{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .sli-nego li{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:18px;background:#fff;border:1px solid #dbe6d4}
+  .sli-nego-num{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#fff;font-weight:700;font-size:15px}
+  .sli-nego b{display:block;font-size:16px;color:var(--deep);margin-bottom:6px}
+  .sli-nego p{margin:0;font-size:14px;line-height:1.5;color:#405b47}
+  .sli-nego p strong{color:var(--deep);font-variant-numeric:tabular-nums}
+  .sli-nego .sli-masked{filter:blur(7px)}
+  @media(max-width:820px){.sli-nego{grid-template-columns:1fr}}
   .sli-rows-intro{margin:0 0 12px;font-size:15px;color:var(--muted)}
   .sli-rows-card{border:1px solid #dbe6d4;border-radius:18px;background:#fff;overflow:hidden}
   .sli-rows{list-style:none;margin:0;padding:0}

@@ -6,7 +6,7 @@ import SEO from "@/components/SEO";
 import MarketingNavbar from "@/components/MarketingNavbar";
 import MarketingFooter from "@/components/MarketingFooter";
 import { SalaryLeadScale } from "@/components/SalaryLeadScale";
-import { SALARY_INSIGHTS_CSS, SalaryComposition, SalaryDrivers, SalaryPillars } from "@/components/SalaryLeadInsights";
+import { SALARY_INSIGHTS_CSS, SalaryComposition, SalaryDrivers, SalaryNegotiation, SalaryPillars } from "@/components/SalaryLeadInsights";
 import { LEAD_LOCKED_CSS, LeadLocked, LeadLockPill } from "@/components/LeadLocked";
 import { MasterclassPromo } from "@/components/MasterclassPromo";
 import { JobsPromo } from "@/components/JobsPromo";
@@ -210,6 +210,11 @@ export function SalaryReportContent({ result, authenticated: isAuthenticated, on
                 lock={gated ? (count, tiles) => lock(plural(count, "gain caché", "gains cachés"), tiles) : undefined}
                 onToggle={original && !isLockedReport(original) && original.profile ? toggleClaim : () => document.getElementById("slr-unlock")?.scrollIntoView({ behavior: "smooth", block: "center" })}
               />
+            </section>
+
+            <section className="slr-block" aria-labelledby="slr-nego">
+              <h2 id="slr-nego">Trois conseils pour négocier votre salaire</h2>
+              <SalaryNegotiation report={report} claimed={claimed} masked={gated} />
             </section>
 
             <MasterclassPromo

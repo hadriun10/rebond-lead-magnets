@@ -61,6 +61,12 @@ const INPUTS = [
   { title: "Ce qui vous distingue", text: "Encadrement, compétences rares, grands groupes, international : de quoi viser le haut de la fourchette." },
 ];
 
+const NEGOTIATION = [
+  { title: "Le chiffre à annoncer", text: "Le haut de votre fourchette, pour garder de la marge face au recruteur." },
+  { title: "Le fixe, puis le variable", text: "Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord." },
+  { title: "Les atouts à mettre en avant", text: "Ceux de votre parcours qui pèsent le plus, avec ce qu'ils valent en euros." },
+];
+
 const SOURCES = [
   { title: "L'Apec pour les cadres", text: "Son étude 2026 sur les salaires de 19 000 cadres en poste, métier par métier, selon l'âge et la région." },
   { title: "Les grilles des autres métiers", text: "Les baromètres 2026 de Hays, Michael Page et Page Personnel, la convention de la Métallurgie et le SMIC 2026." },
@@ -428,6 +434,14 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
           <h2 id="sla-inputs-title">Sur quels critères nous nous basons</h2>
           <div className="sla-inputs">
             {INPUTS.map((input) => <div key={input.title}><b>{input.title}</b><p>{input.text}</p></div>)}
+          </div>
+        </section>
+
+        <section className="sla-section" aria-labelledby="sla-nego-title">
+          <h2 id="sla-nego-title">Arrivez en entretien avec les bons chiffres</h2>
+          <p className="sla-sources-intro">Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.</p>
+          <div className="sla-inputs">
+            {NEGOTIATION.map((tip) => <div key={tip.title}><b>{tip.title}</b><p>{tip.text}</p></div>)}
           </div>
         </section>
 

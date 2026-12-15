@@ -13,14 +13,17 @@ L'estimation de salaire (`/estimation-salaire`) est déjà en ligne. Ce paquet l
    Montants masqués sans compte, comme le reste.
 4. **Textes revus avec le client** : titre de la page, balise title, meta description, phrases
    autour du chiffre, section des atouts, sources citant l'Apec.
-5. **Mise en page** : les atouts deviennent une liste en lignes avec un interrupteur et un total ;
+5. **Trois conseils pour négocier** : nouveau bloc dans le rapport (chiffre à annoncer, fixe puis
+   variable, atouts qui justifient le chiffre), calculé sur le rapport, sans appel IA. La page
+   d'accueil l'annonce dans une nouvelle section « Arrivez en entretien avec les bons chiffres ».
+6. **Mise en page** : les atouts deviennent une liste en lignes avec un interrupteur et un total ;
    la légende sous la barre de calcul passe en colonnes ; le titre long de l'accueil tient sur
    deux lignes équilibrées sans cacher le sous-titre.
 
-Le dossier **`code/`** contient les 10 fichiers concernés, **en entier**, rangés comme dans le
+Le dossier **`code/`** contient les 11 fichiers concernés, **en entier**, rangés comme dans le
 dépôt Rebond (`code/shared/...` → `shared/...`). Ils partent de `main` au commit **`afb51e41`**
 (« corection git sync », 11/12/2026). Le dossier **`captures/`** montre le rendu attendu en
-1280 px et en 390 px (accueil et résultat avec compte).
+1280 px et en 390 px (accueil et résultat avec compte). La capture du résultat en 390 px dépasse la taille maximale d'une capture : le bas de la page peut s'y répéter, ce n'est pas un bug.
 
 ---
 
@@ -33,13 +36,13 @@ Mise à jour de l'estimation de salaire (/estimation-salaire), déjà en ligne s
 
 Tout est dans le dépôt GitHub public https://github.com/hadriun10/rebond-lead-magnets :
 - README.md : la mission complète, à lire EN ENTIER avant d'écrire la moindre ligne ;
-- code/ : les 10 fichiers modifiés, en entier, rangés comme dans Rebond (code/shared/... → shared/...) ;
+- code/ : les 11 fichiers modifiés ou ajoutés, en entier, rangés comme dans Rebond (code/shared/... → shared/...) ;
 - captures/ : le rendu attendu (accueil et résultat, 1280 px et 390 px).
 
 ÉTAPE 1 — Lire et comparer, avant toute modification
 1. Clone le dépôt dans un dossier temporaire hors de Rebond (par exemple /tmp/rebond-lead-magnets).
-2. Lis le README en entier, y compris les sections « Les textes, mot pour mot » et « Le nouveau fonctionnement des atouts ».
-3. Pour CHACUN des 10 fichiers de code/, affiche la différence complète avec la version actuelle de Rebond :
+2. Lis le README en entier, y compris les sections « Les textes, mot pour mot », « Le nouveau fonctionnement des atouts » et « Le bloc de négociation ».
+3. Pour CHACUN des 11 fichiers de code/, affiche la différence complète avec la version actuelle de Rebond :
    git diff --no-index <fichier de Rebond> /tmp/rebond-lead-magnets/code/<même chemin>
    Lis chaque différence ligne par ligne. Les fichiers :
    - shared/salaryGrid.ts
@@ -52,6 +55,7 @@ Tout est dans le dépôt GitHub public https://github.com/hadriun10/rebond-lead-
    - client/src/components/SalaryLeadInsights.tsx
    - tests/salaryLeadEngine.test.ts
    - tests/salaryLeadFidelity.test.ts
+   - tests/salaryLeadNegotiation.test.tsx (nouveau fichier : il n'existe pas encore dans Rebond, copie-le)
 4. Vérifie avec « git log afb51e41..HEAD -- <fichier> » si l'un de ces fichiers a changé sur main depuis le commit afb51e41.
 5. Avant de modifier quoi que ce soit, fais-moi un résumé : pour chaque fichier, ce que la différence change, et si main l'a modifié entre-temps.
 
@@ -72,12 +76,13 @@ Tout est dans le dépôt GitHub public https://github.com/hadriun10/rebond-lead-
    - la section « Les éléments qui font varier votre estimation » : une seule liste en lignes avec interrupteurs et un total. Clique un atout éteint : il s'allume, passe en « Ajouté par vous », et la fourchette et le total changent. Reclique : tout revient comme avant ;
    - pour un métier commercial ou de direction, la ligne « Avec le variable habituel du métier, comptez environ … par an. » s'affiche sous la fourchette. Pour un développeur, elle ne s'affiche pas ;
    - sans compte, les montants (y compris ceux de cette ligne) sont floutés ;
+   - le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, montants visibles avec compte et floutés sans compte ; sur l'accueil, la section « Arrivez en entretien avec les bons chiffres » apparaît entre les critères et les sources ;
    - le titre de l'accueil tient sur deux lignes sans cacher le sous-titre, en 1280 px et en 390 px.
 4. Prends des captures de l'accueil et du résultat, en 1280 px et en 390 px, et compare-les à celles du dossier captures/. Seuls les montants peuvent différer. Tout autre écart visible est un bug à corriger.
 
 ÉTAPE 4 — Mettre en ligne
 Quand tout est bon, fais un seul commit sur main avec ce message :
-Estimation de salaire : grille recalée sur l'Apec 2026, variable habituel, textes revus
+Estimation de salaire : grille Apec 2026, variable habituel, conseils de négociation, textes revus
 
 Termine par un compte rendu :
 - la liste des fichiers remplacés ;
@@ -99,14 +104,15 @@ Termine par un compte rendu :
 |---|---|
 | `shared/salaryGrid.ts` | Grille v2 (`rebond-2.0-apec-2026`), champ `variable` par métier, Île-de-France à 1,12 |
 | `shared/salaryLeadEngine.ts` | Champ `withVariable` du rapport (masqué dans l'aperçu), levier Île-de-France calculé depuis le coefficient |
-| `client/src/pages/SalaryLeadResult.tsx` | Phrases autour du chiffre, ligne du variable, titre de la section des atouts, note de méthode |
-| `client/src/components/SalaryLeadInsights.tsx` | Atouts en liste avec interrupteurs et total, légende en colonnes, textes |
-| `client/src/pages/SalaryLeadAnalysis.tsx` | Titre, sous-titre, mise en page du haut, sources (Apec), +12 % |
-| `server/salaryEstimateSeoHtml.ts` | Même titre et mêmes sources dans le HTML lu par les robots |
+| `client/src/pages/SalaryLeadResult.tsx` | Phrases autour du chiffre, ligne du variable, titre de la section des atouts, nouvelle section « Trois conseils pour négocier votre salaire », note de méthode |
+| `client/src/components/SalaryLeadInsights.tsx` | Atouts en liste avec interrupteurs et total, légende en colonnes, textes, nouveau composant `SalaryNegotiation` |
+| `client/src/pages/SalaryLeadAnalysis.tsx` | Titre, sous-titre, mise en page du haut, nouvelle section négociation, sources (Apec), +12 % |
+| `server/salaryEstimateSeoHtml.ts` | Même titre, même section négociation et mêmes sources dans le HTML lu par les robots |
 | `shared/salaryEstimateSeo.ts` | Balise title, meta description, FAQ à +12 % |
 | `shared/serverPublicPages.ts` | H1 de la page dans le plan du site |
 | `tests/salaryLeadEngine.test.ts` | 3 tests du variable (affiché, absent, masqué sans compte) |
 | `tests/salaryLeadFidelity.test.ts` | Nouveau H1, empreinte de la nouvelle grille |
+| `tests/salaryLeadNegotiation.test.tsx` | **Nouveau fichier** : 3 tests du bloc de négociation (conseils complets, métier sans variable, montants cachés sans compte) |
 
 ### Les textes, mot pour mot
 
@@ -129,6 +135,8 @@ n'a été perdu ou reformulé. **Ne rien reformuler.**
 | Légende de la barre de calcul, dernière ligne | Ce que vous ajouteriez en les rendant visibles | **Ce que vous gagneriez avec ces atouts** |
 | Titre de la section des atouts | Les éléments qui peuvent faire gonfler votre salaire | **Les éléments qui font varier votre estimation** |
 | Phrase sous ce titre | (deux groupes avec leurs propres titres et phrases) | **Nous avons raté un atout de votre parcours ? Activez-le pour que votre estimation soit mise à jour.** |
+| Accueil (+ HTML robots), nouvelle section | — | Titre **Arrivez en entretien avec les bons chiffres** ; phrase **Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.** ; trois cartes : **Le chiffre à annoncer** / **Le haut de votre fourchette, pour garder de la marge face au recruteur.** — **Le fixe, puis le variable** / **Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord.** — **Les atouts à mettre en avant** / **Ceux de votre parcours qui pèsent le plus, avec ce qu'ils valent en euros.** |
+| Résultat, nouvelle section (après les atouts) | — | Titre **Trois conseils pour négocier votre salaire**, puis les trois conseils décrits dans « Le bloc de négociation » ci-dessous |
 | Note de méthode en bas du résultat | … calculée à partir de notre grille par métier, niveau d'expérience et région ; … | **… construite sur l'étude Apec 2026 des salaires des cadres. Votre parcours vous place ensuite dans cette fourchette. Le variable habituel vient de la même étude. Le net est une approximation.** |
 
 ### Le nouveau fonctionnement des atouts
@@ -162,6 +170,28 @@ des trous blancs) à deux colonnes où chaque ligne garde sa propre hauteur (`co
 (`text-wrap: balance`) et les cartes remontent moins sur le bandeau vert, pour ne plus cacher le
 sous-titre (marges `.sla-hero` réduites, classe `sla-page-hero`).
 
+### Le bloc de négociation (rapport)
+
+Composant `SalaryNegotiation` (`SalaryLeadInsights.tsx`), placé dans `SalaryLeadResult.tsx` juste
+après la section des atouts et avant le bloc masterclass. Trois cartes numérotées, côte à côte en
+ordinateur, empilées en mobile. Les textes sont calculés à partir du rapport :
+
+1. **Annoncez votre chiffre en premier** — « Visez **[haut de la fourchette]** brut par an. Le
+   recruteur négocie toujours à la baisse. Partir du haut de votre fourchette vous laisse de la marge. »
+2. Si le métier a un variable habituel (`report.withVariable`) : **Négociez le fixe avant le
+   variable** — « Dans votre métier, le variable tourne autour de **[montant]** par an. Il dépend
+   d'objectifs et n'est jamais garanti. Obtenez d'abord le bon fixe, puis discutez des objectifs. »
+   Sinon : **Négociez le fixe avant les avantages** — « Le fixe sert de base à vos augmentations et
+   à votre prochain salaire. Les primes, le télétravail ou les congés se discutent ensuite. »
+3. Si le parcours a des atouts (trouvés ou ajoutés par la personne) : **Justifiez votre chiffre par
+   vos atouts** — « [les deux atouts qui rapportent le plus] valent environ **[total]** par an sur le
+   marché. Préparez un exemple précis pour chacun. » Sinon : **Justifiez votre chiffre par vos
+   résultats** — « Préparez deux résultats chiffrés de vos derniers postes. Ce sont eux qui font
+   accepter le haut de la fourchette. »
+
+Sans compte : les textes restent visibles, **les montants sont floutés**. Activer un atout dans la
+liste met à jour le conseil 3.
+
 ### 2. Vérifier
 
 - `npm run check` : aucune erreur.
@@ -174,6 +204,10 @@ sous-titre (marges `.sla-hero` réduites, classe `sla-page-hero`).
 - Sur un résultat avec compte : cliquer un atout absent (l'interrupteur s'allume, la ligne passe
   en « Ajouté par vous », la fourchette et le total changent), puis recliquer (tout revient).
   Vérifier aussi qu'aucun texte du tableau « Les textes, mot pour mot » ne manque.
+- Le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, avec les bons
+  montants (avec compte) ou floutés (sans compte). Pour un développeur, le conseil 2 est « Négociez
+  le fixe avant les avantages ». La section « Arrivez en entretien avec les bons chiffres » apparaît
+  sur l'accueil entre les critères et les sources.
 - Contrôle de cohérence : pour un directeur commercial senior en région, la fourchette fixe
   tourne autour de 70-80 k€, avec une ligne « variable habituel » d'environ +15 k€. Pour un
   développeur, aucune ligne de variable ne s'affiche.
@@ -183,7 +217,7 @@ sous-titre (marges `.sla-hero` réduites, classe `sla-page-hero`).
 Commit sur `main`, avec ce message :
 
 ```
-Estimation de salaire : grille recalée sur l'Apec 2026, variable habituel, textes revus
+Estimation de salaire : grille Apec 2026, variable habituel, conseils de négociation, textes revus
 ```
 
 Les rapports déjà calculés (gardés 1 h) s'affichent sans la ligne du variable : c'est prévu,

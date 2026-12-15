@@ -1,5 +1,7 @@
 # Rebond : mise à jour de l'estimation de salaire (15/12/2026)
 
+> **Message à coller dans l'Agent Replit : voir la section « Mission de l'Agent Replit » ci-dessous.**
+
 L'estimation de salaire (`/estimation-salaire`) est déjà en ligne. Ce paquet la met à jour :
 
 1. **Grille de salaires recalée sur l'Apec.** Les métiers cadres et tertiaires reposent désormais
@@ -26,11 +28,63 @@ dépôt Rebond (`code/shared/...` → `shared/...`). Ils partent de `main` au co
 
 À donner tel quel à l'Agent Replit :
 
-> Lis en entier le README du dépôt https://github.com/hadriun10/rebond-lead-magnets, puis les
-> 10 fichiers du dossier `code/` et les captures du dossier `captures/`. Remplace dans Rebond
-> chacun de ces fichiers par sa version de `code/`, en suivant la section « Mission de l'Agent
-> Replit ». Vérifie le rendu contre les captures, lance `npm run check` et les tests du salaire,
-> puis fais un commit sur `main` avec le message indiqué. Ne modifie rien d'autre.
+```text
+Mise à jour de l'estimation de salaire (/estimation-salaire), déjà en ligne sur Rebond.
+
+Tout est dans le dépôt GitHub public https://github.com/hadriun10/rebond-lead-magnets :
+- README.md : la mission complète, à lire EN ENTIER avant d'écrire la moindre ligne ;
+- code/ : les 10 fichiers modifiés, en entier, rangés comme dans Rebond (code/shared/... → shared/...) ;
+- captures/ : le rendu attendu (accueil et résultat, 1280 px et 390 px).
+
+ÉTAPE 1 — Lire et comparer, avant toute modification
+1. Clone le dépôt dans un dossier temporaire hors de Rebond (par exemple /tmp/rebond-lead-magnets).
+2. Lis le README en entier, y compris les sections « Les textes, mot pour mot » et « Le nouveau fonctionnement des atouts ».
+3. Pour CHACUN des 10 fichiers de code/, affiche la différence complète avec la version actuelle de Rebond :
+   git diff --no-index <fichier de Rebond> /tmp/rebond-lead-magnets/code/<même chemin>
+   Lis chaque différence ligne par ligne. Les fichiers :
+   - shared/salaryGrid.ts
+   - shared/salaryLeadEngine.ts
+   - shared/salaryEstimateSeo.ts
+   - shared/serverPublicPages.ts
+   - server/salaryEstimateSeoHtml.ts
+   - client/src/pages/SalaryLeadAnalysis.tsx
+   - client/src/pages/SalaryLeadResult.tsx
+   - client/src/components/SalaryLeadInsights.tsx
+   - tests/salaryLeadEngine.test.ts
+   - tests/salaryLeadFidelity.test.ts
+4. Vérifie avec « git log afb51e41..HEAD -- <fichier> » si l'un de ces fichiers a changé sur main depuis le commit afb51e41.
+5. Avant de modifier quoi que ce soit, fais-moi un résumé : pour chaque fichier, ce que la différence change, et si main l'a modifié entre-temps.
+
+ÉTAPE 2 — Appliquer
+- Fichier non modifié sur main depuis afb51e41 : remplace-le par sa version de code/, à l'identique.
+- Fichier modifié sur main depuis : reporte uniquement les changements de ce paquet dans la version actuelle, sans rien écraser d'autre, et dis-moi lesquels.
+- Aucune retouche de texte, de design ni de chiffre. Les textes ont été validés par le client un par un, et les chiffres de shared/salaryGrid.ts viennent de l'étude Apec 2026.
+- Ne touche à aucun autre fichier.
+
+ÉTAPE 3 — Vérifier
+1. npm run check : zéro erreur.
+2. npm run test:salary-lead : tout doit passer, sauf deux échecs qui existent déjà sur main avant cette mise à jour :
+   - serverPublicPages.test.ts › « preserves all pre-refactor metadata… » (pages /cv/...) ;
+   - salaryLeadRoutes.test.ts, qui a besoin d'une base de test.
+   Tout autre échec est un problème : montre-le-moi.
+3. Lance l'app, fais une estimation avec un vrai CV et vérifie :
+   - chaque texte du tableau « Les textes, mot pour mot » du README, un par un, sur la page d'accueil, sur la page de résultat, dans la balise <title> et dans la meta description ;
+   - la section « Les éléments qui font varier votre estimation » : une seule liste en lignes avec interrupteurs et un total. Clique un atout éteint : il s'allume, passe en « Ajouté par vous », et la fourchette et le total changent. Reclique : tout revient comme avant ;
+   - pour un métier commercial ou de direction, la ligne « Avec le variable habituel du métier, comptez environ … par an. » s'affiche sous la fourchette. Pour un développeur, elle ne s'affiche pas ;
+   - sans compte, les montants (y compris ceux de cette ligne) sont floutés ;
+   - le titre de l'accueil tient sur deux lignes sans cacher le sous-titre, en 1280 px et en 390 px.
+4. Prends des captures de l'accueil et du résultat, en 1280 px et en 390 px, et compare-les à celles du dossier captures/. Seuls les montants peuvent différer. Tout autre écart visible est un bug à corriger.
+
+ÉTAPE 4 — Mettre en ligne
+Quand tout est bon, fais un seul commit sur main avec ce message :
+Estimation de salaire : grille recalée sur l'Apec 2026, variable habituel, textes revus
+
+Termine par un compte rendu :
+- la liste des fichiers remplacés ;
+- ce que tu as dû adapter, s'il y en a ;
+- le résultat de npm run check et des tests ;
+- les captures prises.
+```
 
 ### 1. Remplacer les fichiers
 

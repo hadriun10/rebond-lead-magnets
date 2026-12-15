@@ -1,0 +1,637 @@
+diff --git a/client/src/App.tsx b/client/src/App.tsx
+index 3e1ee751..62b09f7b 100644
+--- a/client/src/App.tsx
++++ b/client/src/App.tsx
+@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, Component, lazy, Suspense } from "react";
+ import type { CSSProperties, ErrorInfo, ReactNode } from "react";
+ import { useTranslation } from "react-i18next";
+ import { getPendingSalaryLeadId, salaryResultPath, syncSalaryLeadIdentity } from "@/lib/salaryLeadJourney";
++import { DIAGNOSTIC_LEAD_PATH, diagnosticResultPath, getPendingDiagnosticLeadId } from "@/lib/diagnosticLeadJourney";
+ import { PromotionBanner } from "@/components/promotion/PromotionBanner";
+ import { AnnouncementBanner } from "@/components/announcement/AnnouncementBanner";
+ import { usePresentedPromotion, usePromotionOverlay } from "@/lib/promotionDisplay";
+@@ -54,6 +55,7 @@ import {
+   LINKEDIN_PROFILE_PATH,
+ } from "@/lib/linkedinLeadJourney";
+ import { pendingRiasecUnlock, riasecIdentityKey } from "@/lib/riasecLeadJourney";
++import { oceanIdentityKey, oceanResultPath, pendingOceanUnlock } from "@/lib/oceanLeadJourney";
+ import { consumeOAuthAuthMethodMarker } from "@/lib/last-auth-method";
+ 
+ // Private navigation (including agenda/search panels) is not needed to paint
+@@ -317,7 +319,9 @@ function Router() {
+   const isFeatureMarketingRoute = location === '/fonctionnalites' || location.startsWith('/fonctionnalites/');
+   const isLinkedinLeadRoute = !isAppPath(physicalLocation) && (location === LINKEDIN_LEAD_PATH || location.startsWith(`${LINKEDIN_LEAD_PATH}/`));
+   const isRiasecLeadRoute = location === "/test-riasec" || location.startsWith("/test-riasec/");
++  const isOceanLeadRoute = location === "/test-ocean" || location.startsWith("/test-ocean/");
+   const isSalaryLeadRoute = location === "/estimation-salaire" || location.startsWith("/estimation-salaire/");
++  const isDiagnosticLeadRoute = location === DIAGNOSTIC_LEAD_PATH || location.startsWith(`${DIAGNOSTIC_LEAD_PATH}/`);
+   
+   // Determine visit state
+   const getVisitState = (): VisitState => {
+@@ -420,6 +424,20 @@ function Router() {
+     if (location !== target) setLocation(target, { replace: true });
+   }, [isLoading, isAuthenticated, user, location, setLocation, signupPersonaQuestionPending, showSignupPersonaQuestion]);
+ 
++  // Diagnostic de recherche d'emploi : après l'inscription ou la connexion, retour au résultat à débloquer.
++  const restoredDiagnosticReturn = useRef<string | null>(null);
++  useEffect(() => {
++    if (!isAuthenticated) { restoredDiagnosticReturn.current = null; return; }
++    if (isLoading || signupPersonaQuestionPending || showSignupPersonaQuestion || location === "/signup-persona") return;
++    const id = getPendingDiagnosticLeadId();
++    if (!id) return;
++    const key = `${(user as any)?.id}:${id}`;
++    if (restoredDiagnosticReturn.current === key) return;
++    restoredDiagnosticReturn.current = key;
++    const target = diagnosticResultPath(id);
++    if (location !== target) setLocation(target, { replace: true });
++  }, [isLoading, isAuthenticated, user, location, setLocation, signupPersonaQuestionPending, showSignupPersonaQuestion]);
++
+   // Keep the opaque RIASEC result ID through LinkedIn authentication.
+   // The result page performs the account-checked claim; this only restores its route.
+   const restoredRiasecReturn = useRef<string | null>(null);
+@@ -436,6 +454,20 @@ function Router() {
+     if (location !== target) setLocation(target, { replace: true });
+   }, [isLoading, isAuthenticated, (user as any)?.id, isMentor, location, setLocation]);
+ 
++  // Same return for the OCEAN result: the result page performs the claim.
++  const restoredOceanReturn = useRef<string | null>(null);
++  useEffect(() => {
++    if (!isAuthenticated) { restoredOceanReturn.current = null; return; }
++    if (isLoading || isMentor || location === "/signup-persona" || location.startsWith("/offboarding")) return;
++    const pendingId = pendingOceanUnlock(oceanIdentityKey((user as any)?.id)) || "";
++    if (!pendingId) return;
++    const returnKey = `${(user as any)?.id}:${pendingId}`;
++    if (restoredOceanReturn.current === returnKey) return;
++    restoredOceanReturn.current = returnKey;
++    const target = oceanResultPath(pendingId);
++    if (location !== target) setLocation(target, { replace: true });
++  }, [isLoading, isAuthenticated, (user as any)?.id, isMentor, location, setLocation]);
++
+   // Subscription status query — gated on auth to avoid 401s for guests
+   const { data: subscription } = useQuery<SubscriptionStatus>({
+     queryKey: ["/api/stripe/subscription"],
+@@ -621,7 +653,7 @@ function Router() {
+     if (isLoading || !isAuthenticated || !user || isMentor || location.startsWith("/mentor/")) return;
+     if (hasPendingCheckoutIntent()) return;
+     if (signupPersonaQuestionPending) return;
+-    if (isAdminRoute || isLessonRoute || isFeatureMarketingRoute || isLinkedinLeadRoute || isRiasecLeadRoute || isSalaryLeadRoute || getPendingSalaryLeadId() || location === "/signup-persona" || physicalLocation === "/") return;
++    if (isAdminRoute || isLessonRoute || isFeatureMarketingRoute || isLinkedinLeadRoute || isRiasecLeadRoute || isOceanLeadRoute || isSalaryLeadRoute || getPendingSalaryLeadId() || isDiagnosticLeadRoute || getPendingDiagnosticLeadId() || location === "/signup-persona" || physicalLocation === "/") return;
+     if (location === "/analyse-cv" || location === "/analyse") return;
+     if (location === "/mentor" || location === "/mentor/login") return;
+     // Only for users who have completed onboarding (i.e. are on the platform proper)
+@@ -635,7 +667,7 @@ function Router() {
+     // Persona "delphine" hosts the AI voice-chat diagnostic that determines
+     // the actual persona (eugene/etienne/mixte) and routes accordingly.
+     setLocation("/offboarding?persona=delphine");
+-  }, [isLoading, isAuthenticated, user, hasCompletedOnboarding, signupPersonaQuestionPending, isAdminRoute, isLessonRoute, isFeatureMarketingRoute, isLinkedinLeadRoute, isRiasecLeadRoute, location, physicalLocation]);
++  }, [isLoading, isAuthenticated, user, hasCompletedOnboarding, signupPersonaQuestionPending, isAdminRoute, isLessonRoute, isFeatureMarketingRoute, isLinkedinLeadRoute, isRiasecLeadRoute, isOceanLeadRoute, location, physicalLocation]);
+   
+   // Show loading state while location is initializing (prevents blank page on Chrome PC)
+   if (!locationReady) {
+@@ -1322,6 +1354,7 @@ function AppContent() {
+   const isMenteeProfileRoute = location.startsWith('/mentor/mentee/');
+   const isLinkedinLeadRoute = location === LINKEDIN_LEAD_PATH || location.startsWith(`${LINKEDIN_LEAD_PATH}/`);
+   const isRiasecLeadRoute = location === "/test-riasec" || location.startsWith("/test-riasec/");
++  const isOceanLeadRoute = location === "/test-ocean" || location.startsWith("/test-ocean/");
+   // Derived from the public route registry: an unregistered URL is never marketing.
+   const isMarketingRoute = usesMarketingLayout(location, physicalLocation);
+   const isLessonOverlayRoute = /^\/learn\/[^/]+\/[^/]+\/(?!module\/)/.test(location);
+@@ -1333,8 +1366,8 @@ function AppContent() {
+   const isOffboardingRoute = location.startsWith('/offboarding');
+   // Signed-in CV/LinkedIn analyses use PageBanner/PageContainer, which require the
+   // app's green banner and navigation: the registry declares them with the app layout.
+-  const showNav = !isLoading && isAuthenticated && (hasCompletedOnboarding || isAdminRoute || isMentor || isLinkedinLeadRoute || isRiasecLeadRoute) && !isMentorSignInRoute && !isMenteeProfileRoute && !isMarketingRoute;
+-  const dualPromotionSurface = location === "/analyse-cv" || isLinkedinLeadRoute || isRiasecLeadRoute;
++  const showNav = !isLoading && isAuthenticated && (hasCompletedOnboarding || isAdminRoute || isMentor || isLinkedinLeadRoute || isRiasecLeadRoute || isOceanLeadRoute) && !isMentorSignInRoute && !isMenteeProfileRoute && !isMarketingRoute;
++  const dualPromotionSurface = location === "/analyse-cv" || isLinkedinLeadRoute || isRiasecLeadRoute || isOceanLeadRoute;
+   const promotionMember = showNav && (isAppPath(physicalLocation) || dualPromotionSurface) &&
+     !isRebondIaV2OverlayRoute && !isCvStudioOverlayRoute && !isHelpGuideRoute;
+   const promoAccount = user as { id?: string; role?: string; analyticsInternal?: boolean } | null;
+@@ -1378,6 +1411,8 @@ function AppContent() {
+         sessionStorage.removeItem("salaryLeadLoading");
+         sessionStorage.removeItem("salaryLeadRecoveryId");
+         sessionStorage.removeItem("lastSalaryLeadId");
++        sessionStorage.removeItem("pendingDiagnosticLeadId");
++        sessionStorage.removeItem("diagnosticLeadUnlockContext");
+         sessionStorage.removeItem(LINKEDIN_LEAD_PENDING_KEY);
+         sessionStorage.removeItem("linkedinLeadAnalysisLoading");
+         sessionStorage.removeItem("linkedinLeadAnalysisError");
+diff --git a/client/src/components/MarketingFooter.tsx b/client/src/components/MarketingFooter.tsx
+index 2ac47a66..cf3a1a88 100644
+--- a/client/src/components/MarketingFooter.tsx
++++ b/client/src/components/MarketingFooter.tsx
+@@ -53,6 +53,7 @@ export default function MarketingFooter({ onOpenRegister, onTrackSignupCta = tra
+         { label: "Analyse CV gratuite", href: "/analyse-cv" },
+         { label: "Analyse LinkedIn gratuite", href: "/analyse-linkedin" },
+         { label: "Test RIASEC gratuit", href: "/test-riasec" },
++        { label: "Test OCEAN gratuit", href: "/test-ocean" },
+         { label: "Offres d'emploi", href: "/emploi" },
+         { label: "Catégories de métiers", href: "/emploi/metiers" },
+         { label: "Blog", href: "/blog" },
+diff --git a/client/src/lib/publicRoutes.tsx b/client/src/lib/publicRoutes.tsx
+index 0b20b299..3c4de7ef 100644
+--- a/client/src/lib/publicRoutes.tsx
++++ b/client/src/lib/publicRoutes.tsx
+@@ -22,7 +22,11 @@ import { authReturnPath } from "@/lib/authNavigation";
+ import { employmentPath } from "@shared/employmentPilot";
+ import { EMPLOYMENT_CITY_SLUGS, EMPLOYMENT_ROLE_SLUGS, employmentDestination } from "@shared/employmentDestinations";
+ import { RIASEC_TEST_PATH } from "@shared/riasecTestSeo";
++import { OCEAN_TEST_PATH } from "@shared/oceanTestSeo";
+ import { SALARY_LEAD_LOADING_PATH, SALARY_LEAD_PATH, SALARY_LEAD_RESULT_ROUTE } from "@/lib/salaryLeadJourney";
++import {
++  DIAGNOSTIC_LEAD_LOADING_PATH, DIAGNOSTIC_LEAD_PATH, DIAGNOSTIC_LEAD_QUESTIONS_PATH, DIAGNOSTIC_LEAD_RESULT_ROUTE,
++} from "@/lib/diagnosticLeadJourney";
+ import { CV_METIER_HUB_PATH, CV_METIER_SLUGS, cvMetierPath } from "@shared/cvMetierSlugs";
+ import {
+   LINKEDIN_LEAD_LOADING_PATH,
+@@ -47,6 +51,10 @@ const LinkedinLeadAnalysisLoading = lazy(() => import("@/pages/LinkedinLeadAnaly
+ const SalaryLeadAnalysis = lazy(() => import("@/pages/SalaryLeadAnalysis"));
+ const SalaryLeadLoading = lazy(() => import("@/pages/SalaryLeadLoading"));
+ const SalaryLeadResult = lazy(() => import("@/pages/SalaryLeadResult"));
++const DiagnosticLeadLanding = lazy(() => import("@/pages/DiagnosticLeadLanding"));
++const DiagnosticLeadQuestions = lazy(() => import("@/pages/DiagnosticLeadQuestions"));
++const DiagnosticLeadLoading = lazy(() => import("@/pages/DiagnosticLeadLoading"));
++const DiagnosticLeadResult = lazy(() => import("@/pages/DiagnosticLeadResult"));
+ const PublicJobBoard = lazy(() => import("@/pages/PublicJobBoard"));
+ const JobMetiersHub = lazy(() => import("@/pages/JobMetiersHub"));
+ const PublicJobDetail = lazy(() => import("@/pages/PublicJobDetail"));
+@@ -73,8 +81,18 @@ const ClaudeConnector = lazy(() => import("@/pages/ClaudeConnector"));
+ const ConditionsGeneralesVente = lazy(() => import("@/pages/ConditionsGeneralesVente"));
+ const Unsubscribe = lazy(() => import("@/pages/Unsubscribe"));
+ const RiasecLeadLanding = lazy(() => import("@/pages/RiasecLeadLanding"));
++const OffersLeadLanding = lazy(() => import("@/pages/OffersLeadLanding"));
++const OffersLeadLoading = lazy(() => import("@/pages/OffersLeadLoading"));
++const OffersLeadResult = lazy(() => import("@/pages/OffersLeadResult"));
++const LeaveLeadLanding = lazy(() => import("@/pages/LeaveLeadLanding"));
++const LeaveLeadQuiz = lazy(() => import("@/pages/LeaveLeadQuiz"));
++const LeaveLeadLoading = lazy(() => import("@/pages/LeaveLeadLoading"));
++const LeaveLeadResult = lazy(() => import("@/pages/LeaveLeadResult"));
+ const RiasecLeadQuiz = lazy(() => import("@/pages/RiasecLeadQuiz"));
+ const RiasecLeadResult = lazy(() => import("@/pages/RiasecLeadResult"));
++const OceanLeadLanding = lazy(() => import("@/pages/OceanLeadLanding"));
++const OceanLeadQuiz = lazy(() => import("@/pages/OceanLeadQuiz"));
++const OceanLeadResult = lazy(() => import("@/pages/OceanLeadResult"));
+ 
+ /** Branches du routeur. Un administrateur ayant terminé l'onboarding est un `member`. */
+ export type PublicSession = "visitor" | "onboarding" | "member" | "mentor";
+@@ -287,6 +305,24 @@ export const PUBLIC_ROUTES: readonly PublicRouteDefinition[] = [
+       mentor: (ctx) => <SalaryLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} isAuthenticated />,
+     }),
+ 
++  // ── Diagnostic de recherche d'emploi ──────────────────────────────────────
++  bySession(DIAGNOSTIC_LEAD_PATH, "marketing", "Le diagnostic est accessible à tous ; un compte connecté ne reçoit pas le balisage FAQ réservé aux visiteurs.",
++    {
++      visitor: (ctx) => <DiagnosticLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
++      onboarding: (ctx) => <DiagnosticLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} isAuthenticated />,
++      member: (ctx) => <DiagnosticLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} isAuthenticated />,
++      mentor: (ctx) => <DiagnosticLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} isAuthenticated />,
++    }),
++  shared(DIAGNOSTIC_LEAD_QUESTIONS_PATH, "marketing", () => <DiagnosticLeadQuestions />),
++  shared(DIAGNOSTIC_LEAD_LOADING_PATH, "marketing", () => <DiagnosticLeadLoading />),
++  bySession(DIAGNOSTIC_LEAD_RESULT_ROUTE, "marketing", "Le plan complet appartient à son compte ; les autres visiteurs voient la version en partie floutée.",
++    {
++      visitor: (ctx) => <DiagnosticLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
++      onboarding: (ctx) => <DiagnosticLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} isAuthenticated />,
++      member: (ctx) => <DiagnosticLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} isAuthenticated />,
++      mentor: (ctx) => <DiagnosticLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} isAuthenticated />,
++    }),
++
+   // ── Tarification ──────────────────────────────────────────────────────────
+   bySession("/pricing", "app",
+      "Route logique des tarifs : /pricing public pour les visiteurs, /app/pricing après résolution de session pour les membres et l’onboarding. Les mentors restent exclus des deux adresses (404).",
+@@ -344,6 +380,17 @@ export const PUBLIC_ROUTES: readonly PublicRouteDefinition[] = [
+   // Sans jeton, le centre utilise uniquement les préférences de la session.
+   shared("/unsubscribe", "marketing", () => <Unsubscribe />),
+ 
++  // ── Lead magnet « offres pour ma carrière » ───────────────────────────────
++  shared("/offres-emploi-parcours", "marketing", editorial(OffersLeadLanding)),
++  shared("/offres-emploi-parcours/chargement", "marketing", () => <OffersLeadLoading />),
++  shared("/offres-emploi-parcours/resultat/:id", "marketing", editorial(OffersLeadResult)),
++
++  // ── Lead magnet « partir ou rester » ──────────────────────────────────────
++  shared("/partir-ou-rester", "marketing", editorial(LeaveLeadLanding)),
++  shared("/partir-ou-rester/questions", "marketing", () => <LeaveLeadQuiz />),
++  shared("/partir-ou-rester/chargement", "marketing", () => <LeaveLeadLoading />),
++  shared("/partir-ou-rester/resultat/:id", "marketing", editorial(LeaveLeadResult)),
++
+   // ── Test d'intérêts professionnels RIASEC ─────────────────────────────────
+   bySession(RIASEC_TEST_PATH, "app",
+     "Les visiteurs gardent la page publique RIASEC ; les comptes connectés passent le test dans l’application, avec sa navigation.",
+@@ -369,6 +416,32 @@ export const PUBLIC_ROUTES: readonly PublicRouteDefinition[] = [
+       member: (ctx) => <RiasecLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} inApp />,
+       mentor: (ctx) => <RiasecLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
+     }),
++
++  // ── Test de personnalité OCEAN (Big Five), copie du parcours RIASEC ───────
++  bySession(OCEAN_TEST_PATH, "app",
++    "Les visiteurs gardent la page publique OCEAN ; les comptes connectés passent le test dans l’application, avec sa navigation.",
++    {
++      visitor: (ctx) => <OceanLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
++      onboarding: () => <OceanLeadLanding onOpenLogin={() => {}} onOpenRegister={() => {}} inApp />,
++      member: () => <OceanLeadLanding onOpenLogin={() => {}} onOpenRegister={() => {}} inApp />,
++      mentor: (ctx) => <OceanLeadLanding onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
++    }),
++  bySession("/test-ocean/questions", "app",
++    "Le questionnaire reste public pour les visiteurs et utilise le cadre de l’application pour les comptes connectés.",
++    {
++      visitor: () => <OceanLeadQuiz />,
++      onboarding: () => <OceanLeadQuiz inApp />,
++      member: () => <OceanLeadQuiz inApp />,
++      mentor: () => <OceanLeadQuiz />,
++    }),
++  bySession("/test-ocean/resultat/:id", "app",
++    "Le rapport suit la session : public pour les visiteurs, intégré à l’application pour les comptes connectés.",
++    {
++      visitor: (ctx) => <OceanLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
++      onboarding: (ctx) => <OceanLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} inApp />,
++      member: (ctx) => <OceanLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} inApp />,
++      mentor: (ctx) => <OceanLeadResult key={ctx.analysisKey} onOpenLogin={ctx.actions.onOpenLogin} onOpenRegister={ctx.actions.onOpenRegister} />,
++    }),
+ ];
+ 
+ /**
+@@ -414,7 +487,8 @@ export function isPublicReplayRoute(location: string, physicalLocation: string,
+   if (location === "/signup-persona") return false;
+   if (route.path === "/" && physicalLocation !== "/" && session === "member") return false;
+   if (session !== "visitor" && session !== "mentor" &&
+-    (route.path === "/test-riasec" || route.path === "/test-riasec/questions")) return false;
++    (route.path === "/test-riasec" || route.path === "/test-riasec/questions" ||
++      route.path === OCEAN_TEST_PATH || route.path === "/test-ocean/questions")) return false;
+   return true;
+ }
+ 
+diff --git a/client/src/locales/interface.en.json b/client/src/locales/interface.en.json
+index d8687e97..ec5d5bce 100644
+--- a/client/src/locales/interface.en.json
++++ b/client/src/locales/interface.en.json
+@@ -987,6 +987,7 @@
+   "Analyse CV gratuite": "Free CV analysis",
+   "Analyse LinkedIn gratuite": "Free LinkedIn analysis",
+   "Test RIASEC gratuit": "Free RIASEC test",
++  "Test OCEAN gratuit": "Free OCEAN test",
+   "Offres d'emploi": "Job offers",
+   "Catégories de métiers": "Job categories",
+   "Contactez-nous": "Contact us",
+diff --git a/package.json b/package.json
+index 70bd4313..c0eda339 100644
+--- a/package.json
++++ b/package.json
+@@ -6,6 +6,7 @@
+   "scripts": {
+     "test:promotion-layout": "vitest run --config tests/promotionBanner.vitest.config.ts && node tests/discoveryPromotion.browser.mjs --disposition-only && node tests/discoveryPromotion.browser.mjs --headers-only && node tests/discoveryPromotion.browser.mjs",
+     "test:ai-log-dialog": "node tests/adminAiLogs.browser.mjs",
++    "test:ocean-lead": "REBOND_RECETTE=1 vitest run --config tests/ocean.vitest.config.ts",
+     "test:application-interview-badge": "vitest run --config tests/applicationInterviewBadge.vitest.config.ts && node tests/applicationInterviewBadge.browser.mjs",
+     "diagnose:rebond-v2": "tsx scripts/rebond-ia-v2/diagnose.ts",
+     "test:rebond-v2-recovery": "vitest run --config tests/rebondIaV2.vitest.config.ts tests/rebondIaV2ExecutionRecovery.test.ts tests/rebondIaV2ContextRecovery.test.ts tests/rebondIaV2SavedDiagnostic.test.ts tests/rebondIaV2Diagnostics.test.ts tests/rebondIaV2WorkspaceRetry.test.ts tests/rebondIaV2PoolAcquisition.test.ts tests/rebondIaV2JobFailures.test.tsx",
+@@ -45,6 +46,9 @@
+     "audit:security": "node scripts/audit-dependencies.mjs",
+     "check": "tsc",
+     "test:salary-lead": "REBOND_RECETTE=1 vitest run --config tests/salaryLead.vitest.config.ts",
++    "test:diagnostic-lead": "REBOND_RECETTE=1 vitest run --config tests/diagnosticLead.vitest.config.ts",
++    "test:leave-lead": "REBOND_RECETTE=1 vitest run --config tests/leaveLead.vitest.config.ts",
++    "test:offers-lead": "REBOND_RECETTE=1 vitest run --config tests/offersLead.vitest.config.ts",
+     "test:salary-lead:browser": "node --import tsx tests/salaryLead.browser.mjs",
+     "test:posthog-privacy": "vitest run --config tests/posthogPrivacy.vitest.config.ts && node --import tsx tests/posthogReplay.browser.mjs",
+     "test:posthog-privacy-app": "node tests/posthogPrivacyApp.browser.mjs",
+diff --git a/server/lib/publicLeadLimits.ts b/server/lib/publicLeadLimits.ts
+index d404597f..b57ca7be 100644
+--- a/server/lib/publicLeadLimits.ts
++++ b/server/lib/publicLeadLimits.ts
+@@ -4,7 +4,7 @@ import type { PublicLeadRefusal } from "../../shared/publicLeadLimits";
+ 
+ export type Query = (sql: string, parameters: any[]) => Promise<any>;
+ export type Quota = { key: string; limit: number; seconds: number; reason: PublicLeadRefusal };
+-export type Product = "cv" | "linkedin" | "riasec" | "salary";
++export type Product = "cv" | "linkedin" | "riasec" | "ocean" | "salary" | "diagnostic" | "leave" | "offers";
+ export function configuredLimit(name: string, fallback: number): number {
+   const value = Number(process.env[name]);
+   return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+diff --git a/server/routes.ts b/server/routes.ts
+index 39f7c7b2..d0393f7b 100644
+--- a/server/routes.ts
++++ b/server/routes.ts
+@@ -23,6 +23,8 @@ import { cvAnalysisInitialHtml } from "./cvAnalysisSeoHtml";
+ import { linkedinAnalysisInitialHtml } from "./linkedinAnalysisSeoHtml";
+ import { riasecTestInitialHtml } from "./riasecTestSeoHtml";
+ import { initializeRiasecLeadRoutes, registerRiasecLeadRoutes } from "./routes/riasecLeadRoutes";
++import { oceanTestInitialHtml } from "./oceanTestSeoHtml";
++import { initializeOceanLeadRoutes, registerOceanLeadRoutes } from "./routes/oceanLeadRoutes";
+ import { PUBLIC_PAGE_META, PUBLIC_SITEMAP_PAGES, PUBLIC_IMAGE_SITEMAP_PAGES } from "@shared/serverPublicPages";
+ import { publicInterfaceText, publicInterfaceSchema } from "@shared/publicInterfaceCopy";
+ import { promises as dnsPromises } from "dns";
+@@ -120,6 +122,12 @@ import { registerCvStudio2Routes } from "./routes/cvStudio2Routes";
+ import { initializeCvLeadRoutes, registerCvLeadRoutes } from "./routes/cvLeadRoutes";
+ import { initializeLinkedinLeadRoutes, registerLinkedinLeadRoutes } from "./routes/linkedinLeadRoutes";
+ import { initializeSalaryLeadRoutes, registerSalaryLeadRoutes } from "./routes/salaryLeadRoutes";
++import { initializeDiagnosticLeadRoutes, registerDiagnosticLeadRoutes } from "./routes/diagnosticLeadRoutes";
++import { diagnosticLeadInitialHtml } from "./diagnosticLeadSeoHtml";
++import { registerLeaveLeadRoutes } from "./routes/leaveLeadRoutes";
++import { initializeLeaveLeadRoutes, leaveLeadDependencies } from "./services/leaveLeadStore";
++import { registerOffersLeadRoutes } from "./routes/offersLeadRoutes";
++import { initializeOffersLeadRoutes, offersLeadDependencies } from "./services/offersLeadStore";
+ import { salaryEstimateInitialHtml } from "./salaryEstimateSeoHtml";
+ import { registerReferralRoutes } from "./routes/referralRoutes";
+ import { FT_STOCK_MAX_DAYS, ftStockDays, retiredFtHistory } from './routes/franceTravailMaintenance';
+@@ -529,6 +537,10 @@ const cvLeadStartup = optionalStartupFeature('cv_lead_initialize', initializeCvL
+ const linkedinLeadStartup = optionalStartupFeature('linkedin_lead_initialize', initializeLinkedinLeadRoutes);
+ const salaryLeadStartup = optionalStartupFeature('salary_lead_initialize', initializeSalaryLeadRoutes);
+ const riasecLeadStartup = optionalStartupFeature('riasec_lead_initialize', initializeRiasecLeadRoutes);
++const diagnosticLeadStartup = optionalStartupFeature('diagnostic_lead_initialize', () => initializeDiagnosticLeadRoutes());
++const leaveLeadStartup = optionalStartupFeature('leave_lead_initialize', initializeLeaveLeadRoutes);
++const oceanLeadStartup = optionalStartupFeature('ocean_lead_initialize', () => initializeOceanLeadRoutes());
++const offersLeadStartup = optionalStartupFeature('offers_lead_initialize', initializeOffersLeadRoutes);
+ const journalStartup = optionalStartupFeature('job_pool_journal', ensureJobPoolJournal);
+ 
+ export function startRouteWarmups() {
+@@ -537,6 +549,10 @@ export function startRouteWarmups() {
+   linkedinLeadStartup.start();
+   salaryLeadStartup.start();
+   riasecLeadStartup.start();
++  diagnosticLeadStartup.start();
++  leaveLeadStartup.start();
++  oceanLeadStartup.start();
++  offersLeadStartup.start();
+ }
+ 
+ export async function registerRoutes(app: Express, existingServer?: Server): Promise<Server> {
+@@ -555,6 +571,10 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
+   app.use(['/api/public/linkedin-lead', '/api/linkedin-lead'], linkedinLeadStartup.guard);
+   app.use(['/api/public/salary-lead', '/api/salary-lead'], salaryLeadStartup.guard);
+   app.use(['/api/public/riasec-lead', '/api/riasec-lead', '/api/me/psychometric-tests'], riasecLeadStartup.guard);
++  app.use(['/api/public/diagnostic-lead', '/api/diagnostic-lead'], diagnosticLeadStartup.guard);
++  app.use(['/api/public/leave-lead', '/api/leave-lead'], leaveLeadStartup.guard);
++  app.use(['/api/public/ocean-lead', '/api/ocean-lead', '/api/me/psychometric-tests/ocean'], oceanLeadStartup.guard);
++  app.use(['/api/public/offers-lead', '/api/offers-lead'], offersLeadStartup.guard);
+   app.use('/api/job-pool', journalStartup.guard);
+   registerAdminAnalyticsRoutes(app);
+   registerPaywallRoutes(app);
+@@ -5350,6 +5370,10 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
+   registerLinkedinLeadRoutes(app);
+   registerSalaryLeadRoutes(app);
+   registerRiasecLeadRoutes(app);
++  registerDiagnosticLeadRoutes(app);
++  registerLeaveLeadRoutes(app, leaveLeadDependencies());
++  registerOceanLeadRoutes(app);
++  registerOffersLeadRoutes(app, offersLeadDependencies());
+   await startupPhase("automation_routes", () => registerAutomationAdminRoutes(app));
+ 
+   // ── LES CERCLES ────────────────────────────────────────────────────────────
+@@ -5925,7 +5949,9 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
+         const initialBodyHtml = page.initialBody === "cv-analysis" ? cvAnalysisInitialHtml(language)
+           : page.initialBody === "linkedin-analysis" ? linkedinAnalysisInitialHtml(language)
+           : page.initialBody === "salary-estimate" ? salaryEstimateInitialHtml()
+-          : page.initialBody === "riasec-test" ? riasecTestInitialHtml(language) : undefined;
++          : page.initialBody === "diagnostic-recherche-emploi" ? diagnosticLeadInitialHtml()
++          : page.initialBody === "riasec-test" ? riasecTestInitialHtml(language)
++          : page.initialBody === "ocean-test" ? oceanTestInitialHtml(language) : undefined;
+         const html = await buildSeoHtml({
+           language,
+           title: publicInterfaceText(page.title, language),
+diff --git a/server/services/linkedinLeadHarvest.ts b/server/services/linkedinLeadHarvest.ts
+index ec01b569..fb639d47 100644
+--- a/server/services/linkedinLeadHarvest.ts
++++ b/server/services/linkedinLeadHarvest.ts
+@@ -1,4 +1,7 @@
+ import { trimText } from "./linkedinLeadAnalysis";
++import { publicIdentifierFrom } from "../lib/linkedinPublicIdentifier";
++
++export { publicIdentifierFrom };
+ 
+ type HarvestOperation = "search" | "profile" | "posts";
+ type HarvestFailureKind = "configuration" | "access" | "payment_required" | "rate_limit" | "upstream" |
+@@ -32,26 +35,6 @@ function statusKind(status: number): HarvestFailureKind {
+   return "http";
+ }
+ 
+-/** Accept only an actual LinkedIn /in URL or a bare public identifier. */
+-export function publicIdentifierFrom(value: unknown): string | null {
+-  if (typeof value !== "string") return null;
+-  let raw = value.trim();
+-  try {
+-    if (raw.includes("/") || /^https?:/i.test(raw)) {
+-      if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+-      const url = new URL(raw);
+-      if (!["https:", "http:"].includes(url.protocol) || !["linkedin.com", "www.linkedin.com", "fr.linkedin.com"].includes(url.hostname) || url.username || url.password || url.port) return null;
+-      const match = url.pathname.match(/^\/in\/([^/]+)\/?$/);
+-      if (!match) return null;
+-      raw = match[1];
+-    }
+-    raw = decodeURIComponent(raw);
+-  } catch {
+-    return null;
+-  }
+-  return /^[\p{L}\p{N}_-]{2,100}$/u.test(raw) ? raw : null;
+-}
+-
+ async function harvest<T>(
+   operation: HarvestOperation, path: string, params: Record<string, string>,
+   parse: (body: any) => T,
+diff --git a/shared/pageAnalytics.ts b/shared/pageAnalytics.ts
+index 2a44ccf2..5499395b 100644
+--- a/shared/pageAnalytics.ts
++++ b/shared/pageAnalytics.ts
+@@ -19,6 +19,8 @@ const marketingRoutes = [
+   "/analyse-cv", "/analyse", "/analyse-linkedin", "/analyse-linkedin/chargement",
+   "/analyse-linkedin/resultat/:id", "/pricing", "/emploi", "/emploi/metiers",
+   "/estimation-salaire", "/estimation-salaire/chargement", "/estimation-salaire/resultat/:id",
++  "/diagnostic-recherche-emploi", "/diagnostic-recherche-emploi/questions",
++  "/diagnostic-recherche-emploi/chargement", "/diagnostic-recherche-emploi/resultat/:id",
+   "/emploi/o/:id", "/emploi/:metier/:ville", "/offre-emploi/toulouse",
+   "/faq", "/a-propos", "/fonctionnalites", "/fonctionnalites/:featureSlug",
+   "/plan-du-site", "/bande-a-rebond", "/temoignages", "/presse",
+diff --git a/shared/publicInterfaceCopy.ts b/shared/publicInterfaceCopy.ts
+index 760b7e95..25ec97f4 100644
+--- a/shared/publicInterfaceCopy.ts
++++ b/shared/publicInterfaceCopy.ts
+@@ -9,12 +9,18 @@ import cvReportInterface from "../client/src/locales/cv-report-interface.en.json
+ import mentor from "../client/src/locales/mentor.en.json";
+ import publicState from "../client/src/locales/public-state.en.json";
+ import publicJobV4 from "../client/src/locales/public-job-v4.en.json";
++import { OCEAN_MARKETING } from "./oceanMarketingCopy";
+ 
+ // Code-owned interface copy only, never CMS responses or personal documents.
+ export const publicInterfaceEnglish: Record<string, string> = {
+   ...publicEnglish, ...supplement, ...metadata, ...taxonomy, ...english, ...dashboard, ...accessibility, ...cvReportInterface, ...mentor, ...publicState, ...publicJobV4,
+   "Nom de famille": "Last name",
+   "Test RIASEC : trouvez les métiers qui sont faits pour vous | Rebond": "RIASEC test: find the careers that are right for you | Rebond",
++  "Test OCEAN pour comprendre comment vous fonctionnez au travail | Rebond": "OCEAN test to understand how you work | Rebond",
++  "Passez gratuitement le test de personnalité OCEAN (Big Five). En 44 affirmations, découvrez vos 5 traits, vos 2 traits dominants et les métiers où vous serez à l'aise.": "Take the free OCEAN (Big Five) personality test. In 44 statements, discover your 5 traits, your 2 dominant traits and the careers where you will feel at ease.",
++  "Test OCEAN (Big Five) gratuit Rebond": "Free Rebond OCEAN (Big Five) test",
++  // OCEAN FAQ structured data, translated from the shared marketing copy.
++  ...Object.fromEntries(OCEAN_MARKETING.fr.faqs.flatMap((pair, i) => pair.map((text, j) => [text, OCEAN_MARKETING.en.faqs[i][j]]))),
+   "Découvrir {{feature}} dans Rebond": "Explore {{feature}} in Rebond",
+   "{{count}} étoiles sur 5": "{{count}} stars out of 5",
+   "Avis Google {{number}}": "Google review {{number}}",
+diff --git a/shared/serverPublicPages.ts b/shared/serverPublicPages.ts
+index 06380cf1..ea76e5c8 100644
+--- a/shared/serverPublicPages.ts
++++ b/shared/serverPublicPages.ts
+@@ -1,6 +1,8 @@
+ import { CV_ANALYSIS_TITLE, CV_ANALYSIS_DESCRIPTION, CV_ANALYSIS_CANONICAL, CV_ANALYSIS_FAQ_SCHEMA, CV_ANALYSIS_WEB_APPLICATION_SCHEMA } from "./cvAnalysisSeo";
+ import { LINKEDIN_ANALYSIS_FAQ_SCHEMA, LINKEDIN_ANALYSIS_WEB_APPLICATION_SCHEMA } from "./linkedinAnalysisSeo";
+ import { RIASEC_TEST_TITLE, RIASEC_TEST_DESCRIPTION, RIASEC_TEST_CANONICAL, RIASEC_TEST_FAQ_SCHEMA, RIASEC_TEST_WEB_APPLICATION_SCHEMA } from "./riasecTestSeo";
++import { DIAGNOSTIC_LEAD_CANONICAL, DIAGNOSTIC_LEAD_DESCRIPTION, DIAGNOSTIC_LEAD_FAQ_SCHEMA, DIAGNOSTIC_LEAD_H1, DIAGNOSTIC_LEAD_PATH, DIAGNOSTIC_LEAD_TITLE, DIAGNOSTIC_LEAD_WEB_APPLICATION_SCHEMA } from "./diagnosticLeadSeo";
++import { OCEAN_TEST_TITLE, OCEAN_TEST_DESCRIPTION, OCEAN_TEST_CANONICAL, OCEAN_TEST_FAQ_SCHEMA, OCEAN_TEST_PATH, OCEAN_TEST_WEB_APPLICATION_SCHEMA } from "./oceanTestSeo";
+ import { SALARY_ESTIMATE_TITLE, SALARY_ESTIMATE_DESCRIPTION, SALARY_ESTIMATE_CANONICAL, SALARY_ESTIMATE_FAQ_SCHEMA, SALARY_ESTIMATE_WEB_APPLICATION_SCHEMA } from "./salaryEstimateSeo";
+ import { CV_METIER_PAGES, CV_METIER_HUB_META, CV_METIER_HUB_PATH, CV_METIER_SITE, cvMetierHubSchema, cvMetierPath, cvMetierSchema, cvMetierUrl } from "./cvMetierPages";
+ 
+@@ -15,7 +17,7 @@ export interface PublicPageMeta {
+   featureName?: string;
+   jsonLd?: Record<string, unknown> | unknown[];
+   suppressKeywords?: boolean;
+-  initialBody?: "cv-analysis" | "linkedin-analysis" | "riasec-test" | "salary-estimate";
++  initialBody?: "cv-analysis" | "linkedin-analysis" | "riasec-test" | "ocean-test" | "salary-estimate" | "diagnostic-recherche-emploi";
+ }
+ export interface ServerPublicPage {
+   path: string;
+@@ -152,6 +154,24 @@ export const SERVER_PUBLIC_PAGES: readonly ServerPublicPage[] = [
+       suppressKeywords: true, initialBody: "riasec-test",
+     },
+   },
++  {
++    path: OCEAN_TEST_PATH,
++    sitemap: { order: 3.2, changefreq: "monthly", priority: "0.8" },
++    meta: {
++      title: OCEAN_TEST_TITLE, description: OCEAN_TEST_DESCRIPTION, canonical: OCEAN_TEST_CANONICAL,
++      jsonLd: [OCEAN_TEST_FAQ_SCHEMA, OCEAN_TEST_WEB_APPLICATION_SCHEMA],
++      suppressKeywords: true, initialBody: "ocean-test",
++    },
++  },
++  {
++    path: DIAGNOSTIC_LEAD_PATH,
++    sitemap: { order: 3.5, changefreq: "monthly", priority: "0.8" },
++    meta: {
++      title: DIAGNOSTIC_LEAD_TITLE, description: DIAGNOSTIC_LEAD_DESCRIPTION, canonical: DIAGNOSTIC_LEAD_CANONICAL,
++      h1: DIAGNOSTIC_LEAD_H1, jsonLd: [DIAGNOSTIC_LEAD_FAQ_SCHEMA, DIAGNOSTIC_LEAD_WEB_APPLICATION_SCHEMA],
++      suppressKeywords: true, initialBody: "diagnostic-recherche-emploi",
++    },
++  },
+   {
+     path: "/faq",
+     sitemap: { order: 16, changefreq: "monthly", priority: "0.5" },
+diff --git a/tests/publicRoutes.test.tsx b/tests/publicRoutes.test.tsx
+index 964bf7bf..696bb12a 100644
+--- a/tests/publicRoutes.test.tsx
++++ b/tests/publicRoutes.test.tsx
+@@ -40,9 +40,23 @@ vi.mock("@/pages/LinkedinLeadAnalysisLoading", () => import("./fixtures/publicRo
+ vi.mock("@/pages/RiasecLeadLanding", () => import("./fixtures/publicRouteStubs").then((m) => m.page("RiasecLeadLanding")));
+ vi.mock("@/pages/RiasecLeadQuiz", () => import("./fixtures/publicRouteStubs").then((m) => m.page("RiasecLeadQuiz")));
+ vi.mock("@/pages/RiasecLeadResult", () => import("./fixtures/publicRouteStubs").then((m) => m.page("RiasecLeadResult")));
++vi.mock("@/pages/OceanLeadLanding", () => import("./fixtures/publicRouteStubs").then((m) => m.page("OceanLeadLanding")));
++vi.mock("@/pages/OceanLeadQuiz", () => import("./fixtures/publicRouteStubs").then((m) => m.page("OceanLeadQuiz")));
++vi.mock("@/pages/OceanLeadResult", () => import("./fixtures/publicRouteStubs").then((m) => m.page("OceanLeadResult")));
+ vi.mock("@/pages/SalaryLeadAnalysis", () => import("./fixtures/publicRouteStubs").then((m) => m.page("SalaryLeadAnalysis")));
+ vi.mock("@/pages/SalaryLeadLoading", () => import("./fixtures/publicRouteStubs").then((m) => m.page("SalaryLeadLoading")));
+ vi.mock("@/pages/SalaryLeadResult", () => import("./fixtures/publicRouteStubs").then((m) => m.page("SalaryLeadResult")));
++vi.mock("@/pages/DiagnosticLeadLanding", () => import("./fixtures/publicRouteStubs").then((m) => m.page("DiagnosticLeadLanding")));
++vi.mock("@/pages/DiagnosticLeadQuestions", () => import("./fixtures/publicRouteStubs").then((m) => m.page("DiagnosticLeadQuestions")));
++vi.mock("@/pages/DiagnosticLeadLoading", () => import("./fixtures/publicRouteStubs").then((m) => m.page("DiagnosticLeadLoading")));
++vi.mock("@/pages/DiagnosticLeadResult", () => import("./fixtures/publicRouteStubs").then((m) => m.page("DiagnosticLeadResult")));
++vi.mock("@/pages/OffersLeadLanding", () => import("./fixtures/publicRouteStubs").then((m) => m.page("OffersLeadLanding")));
++vi.mock("@/pages/OffersLeadLoading", () => import("./fixtures/publicRouteStubs").then((m) => m.page("OffersLeadLoading")));
++vi.mock("@/pages/OffersLeadResult", () => import("./fixtures/publicRouteStubs").then((m) => m.page("OffersLeadResult")));
++vi.mock("@/pages/LeaveLeadLanding", () => import("./fixtures/publicRouteStubs").then((m) => m.page("LeaveLeadLanding")));
++vi.mock("@/pages/LeaveLeadQuiz", () => import("./fixtures/publicRouteStubs").then((m) => m.page("LeaveLeadQuiz")));
++vi.mock("@/pages/LeaveLeadLoading", () => import("./fixtures/publicRouteStubs").then((m) => m.page("LeaveLeadLoading")));
++vi.mock("@/pages/LeaveLeadResult", () => import("./fixtures/publicRouteStubs").then((m) => m.page("LeaveLeadResult")));
+ vi.mock("@/pages/PublicJobBoard", () => import("./fixtures/publicRouteStubs").then((m) => m.page("PublicJobBoard")));
+ vi.mock("@/pages/JobMetiersHub", () => import("./fixtures/publicRouteStubs").then((m) => m.page("JobMetiersHub")));
+ vi.mock("@/pages/PublicJobDetail", () => import("./fixtures/publicRouteStubs").then((m) => m.page("PublicJobDetail")));
+@@ -153,6 +167,15 @@ const lastProps = (name: string) => [...renderedPages].reverse().find((entry) =>
+ /** Every page shared by the registry, with an example URL and its expected page. */
+ const SHARED_PAGES: Array<[string, string]> = [
+   ["/estimation-salaire/chargement", "SalaryLeadLoading"],
++  ["/diagnostic-recherche-emploi/questions", "DiagnosticLeadQuestions"],
++  ["/diagnostic-recherche-emploi/chargement", "DiagnosticLeadLoading"],
++  ["/offres-emploi-parcours", "OffersLeadLanding"],
++  ["/offres-emploi-parcours/chargement", "OffersLeadLoading"],
++  ["/offres-emploi-parcours/resultat/demo", "OffersLeadResult"],
++  ["/partir-ou-rester", "LeaveLeadLanding"],
++  ["/partir-ou-rester/questions", "LeaveLeadQuiz"],
++  ["/partir-ou-rester/chargement", "LeaveLeadLoading"],
++  ["/partir-ou-rester/resultat/opaque-result", "LeaveLeadResult"],
+   ["/emploi/o/developpeur-react-paris-123", "PublicJobDetail"],
+   ["/emploi/metiers", "JobMetiersHub"],
+   ["/emploi/developpeur/paris", "EmploymentPilot:pair"],
+@@ -352,9 +375,10 @@ describe("deliberate session differences declared in the registry", () => {
+       expect(pageErrors).toEqual([]);
+     });
+ 
+-  it("keeps the connected RIASEC journey inside the app and its public version for visitors", async () => {
+-    const paths = ["/test-riasec", "/test-riasec/questions", "/test-riasec/resultat/result-1"] as const;
+-    const components = ["RiasecLeadLanding", "RiasecLeadQuiz", "RiasecLeadResult"] as const;
++  it.each([
++    ["RIASEC", ["/test-riasec", "/test-riasec/questions", "/test-riasec/resultat/result-1"], ["RiasecLeadLanding", "RiasecLeadQuiz", "RiasecLeadResult"]],
++    ["OCEAN", ["/test-ocean", "/test-ocean/questions", "/test-ocean/resultat/result-1"], ["OceanLeadLanding", "OceanLeadQuiz", "OceanLeadResult"]],
++  ] as const)("keeps the connected %s journey inside the app and its public version for visitors", async (_test, paths, components) => {
+     for (let i = 0; i < paths.length; i += 1) {
+       const path = paths[i];
+       const component = components[i];
+@@ -609,6 +633,8 @@ describe("navigation classification comes from the registry", () => {
+     expect(isPublicReplayRoute("/mentor", "/mentor", "member")).toBe(true);
+     expect(isPublicReplayRoute("/test-riasec/questions", "/test-riasec/questions", "visitor")).toBe(true);
+     expect(isPublicReplayRoute("/test-riasec/questions", "/test-riasec/questions", "member")).toBe(false);
++    expect(isPublicReplayRoute("/test-ocean/questions", "/test-ocean/questions", "visitor")).toBe(true);
++    expect(isPublicReplayRoute("/test-ocean/questions", "/test-ocean/questions", "member")).toBe(false);
+     for (const session of ["visitor", "member", "mentor", "onboarding"] as const) {
+       expect(isPublicReplayRoute("/unsubscribe", "/unsubscribe", session)).toBe(false);
+     }
+diff --git a/tests/serverPublicPages.test.ts b/tests/serverPublicPages.test.ts
+index befe4fb1..ec86fc7a 100644
+--- a/tests/serverPublicPages.test.ts
++++ b/tests/serverPublicPages.test.ts
+@@ -23,7 +23,7 @@ describe("shared server public pages", () => {
+   });
+ 
+   it("never advertises a static page without metadata or marked noindex", () => {
+-    expect(PUBLIC_SITEMAP_PAGES).toHaveLength(42);
++    expect(PUBLIC_SITEMAP_PAGES).toHaveLength(44);
+     for (const page of PUBLIC_SITEMAP_PAGES) {
+       const meta = PUBLIC_PAGE_META.find(entry => entry.path === page.path);
+       expect(meta, page.path).toBeDefined();
+@@ -46,10 +46,10 @@ describe("shared server public pages", () => {
+ 
+   it("preserves all pre-refactor metadata and sitemap values, including ordering", () => {
+     // Keep the existing page set stable; new pages are asserted separately.
+-    expect(digest(PUBLIC_PAGE_META.filter(page => page.path !== "/claude" && page.path !== "/test-riasec" && page.path !== "/estimation-salaire" &&
++    expect(digest(PUBLIC_PAGE_META.filter(page => page.path !== "/claude" && page.path !== "/test-riasec" && page.path !== "/test-ocean" && page.path !== "/estimation-salaire" && page.path !== "/diagnostic-recherche-emploi" &&
+       page.path !== "/cv" && !page.path.startsWith("/cv/")).map(({ initialBody, ...meta }) => meta)))
+       .toBe("d8890cccc2469aed3e93bd0cc11be475c3023a22c2cac2bd476683a665381626");
+-    expect(digest(PUBLIC_SITEMAP_PAGES.filter(page => page.path !== "/claude" && page.path !== "/test-riasec" && page.path !== "/estimation-salaire" &&
++    expect(digest(PUBLIC_SITEMAP_PAGES.filter(page => page.path !== "/claude" && page.path !== "/test-riasec" && page.path !== "/test-ocean" && page.path !== "/estimation-salaire" && page.path !== "/diagnostic-recherche-emploi" &&
+       page.path !== "/cv" && !page.path.startsWith("/cv/"))))
+       .toBe("fe41849730250fdd9d03347d6544f2a5c0394a4fbc3d11e1d90d490e241b9f89");
+   });
+@@ -62,6 +62,22 @@ describe("shared server public pages", () => {
+       .toEqual(["/test-riasec"]);
+   });
+ 
++  it("advertises only the OCEAN landing, never its questions or private results", () => {
++    expect(PUBLIC_PAGE_META.find(page => page.path === "/test-ocean")).toMatchObject({
++      canonical: "https://rebond.pro/test-ocean", initialBody: "ocean-test", suppressKeywords: true,
++    });
++    expect(PUBLIC_SITEMAP_PAGES.filter(page => page.path.startsWith("/test-ocean")).map(page => page.path))
++      .toEqual(["/test-ocean"]);
++  });
++
++  it("advertises only the job search diagnostic landing, never its questions or private results", () => {
++    expect(PUBLIC_PAGE_META.find(page => page.path === "/diagnostic-recherche-emploi")).toMatchObject({
++      canonical: "https://rebond.pro/diagnostic-recherche-emploi", initialBody: "diagnostic-recherche-emploi", suppressKeywords: true,
++    });
++    expect(PUBLIC_SITEMAP_PAGES.filter(page => page.path.startsWith("/diagnostic-recherche-emploi")).map(page => page.path))
++      .toEqual(["/diagnostic-recherche-emploi"]);
++  });
++
+   it("advertises the public Claude connector page with French indexable metadata", () => {
+     expect(PUBLIC_PAGE_META.find(page => page.path === "/claude")).toMatchObject({
+       title: expect.stringContaining("Rebond dans Claude"),
+@@ -91,7 +107,7 @@ describe("shared server public pages", () => {
+ 
+   it("preserves dedicated HTML and noindex exclusions rather than enabling marketing SSR", () => {
+     expect(PUBLIC_PAGE_META.filter(page => page.initialBody).map(page => [page.path, page.initialBody]))
+-      .toEqual([["/estimation-salaire", "salary-estimate"], ["/analyse-cv", "cv-analysis"], ["/analyse-linkedin", "linkedin-analysis"], ["/test-riasec", "riasec-test"]]);
++      .toEqual([["/estimation-salaire", "salary-estimate"], ["/analyse-cv", "cv-analysis"], ["/analyse-linkedin", "linkedin-analysis"], ["/test-riasec", "riasec-test"], ["/test-ocean", "ocean-test"], ["/diagnostic-recherche-emploi", "diagnostic-recherche-emploi"]]);
+     expect(PUBLIC_PAGE_META.find(page => page.path === "/signin")?.noindex).toBe(true);
+     for (const path of ["/signin", "/legal", "/cgu", "/cgv", "/confidentialite", "/plan-du-site", "/emploi/metiers"]) {
+       expect(PUBLIC_SITEMAP_PAGES.some(page => page.path === path), path).toBe(false);

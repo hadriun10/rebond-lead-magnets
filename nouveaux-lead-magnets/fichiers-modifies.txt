@@ -1,0 +1,13 @@
+client/src/App.tsx
+client/src/components/MarketingFooter.tsx
+client/src/lib/publicRoutes.tsx
+client/src/locales/interface.en.json
+package.json
+server/lib/publicLeadLimits.ts
+server/routes.ts
+server/services/linkedinLeadHarvest.ts
+shared/pageAnalytics.ts
+shared/publicInterfaceCopy.ts
+shared/serverPublicPages.ts
+tests/publicRoutes.test.tsx
+tests/serverPublicPages.test.ts

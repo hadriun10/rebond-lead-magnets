@@ -1,33 +1,210 @@
-# Rebond : mise à jour de l'estimation de salaire (15/12/2026)
+# Rebond : quatre nouveaux lead magnets (16/12/2026)
 
-> **Message à coller dans l'Agent Replit : voir la section « Mission de l'Agent Replit » ci-dessous.**
+> **Message à coller dans l'Agent Replit : section « Mission de l'Agent Replit » ci-dessous.**
 
-L'estimation de salaire (`/estimation-salaire`) est déjà en ligne. Ce paquet la met à jour :
+Ce dépôt livre quatre outils gratuits à intégrer dans Rebond, à l'identique :
 
-1. **Grille de salaires recalée sur l'Apec.** Les métiers cadres et tertiaires reposent désormais
-   sur l'étude Apec « Les rémunérations des cadres dans 111 familles de métiers », édition 2026
-   (19 000 cadres en poste). La méthode est décrite en tête de `shared/salaryGrid.ts`.
-2. **Île-de-France à +12 %** au lieu de +15 % (baromètre Apec 2026).
-3. **Variable habituel du métier.** Sous la fourchette, une ligne « Avec le variable habituel du
-   métier, comptez environ … par an. » quand la majorité des cadres du métier ont un variable.
-   Montants masqués sans compte, comme le reste.
-4. **Textes revus avec le client** : titre de la page, balise title, meta description, phrases
-   autour du chiffre, section des atouts, sources citant l'Apec.
-5. **Trois conseils pour négocier** : nouveau bloc dans le rapport (cible et plancher, prétentions en
-   fourchette brut annuel fixe, réponse sur le salaire actuel), alignés sur la masterclass « Négocier son
-   salaire », calculés sur le rapport, sans appel IA, suivis d'un lien vers cette masterclass. La page
-   d'accueil l'annonce dans une nouvelle section « Prétentions salariales : comment négocier son salaire ».
-7. **SEO** : balise title et meta description sur « simulateur de salaire » et « Apec », 5 nouvelles
-   questions dans la FAQ (Apec, cadre débutant, prétentions salariales, négocier son salaire,
-   augmentation).
-6. **Mise en page** : les atouts deviennent une liste en lignes avec un interrupteur et un total ;
-   la légende sous la barre de calcul passe en colonnes ; le titre long de l'accueil tient sur
-   deux lignes équilibrées sans cacher le sous-titre.
+| Outil | Adresse | Indexé |
+|---|---|---|
+| Diagnostic de recherche d'emploi (plan 60 jours) | `/diagnostic-recherche-emploi` | oui |
+| Test OCEAN (Big Five) | `/test-ocean` | oui |
+| Partir ou rester | `/partir-ou-rester` | non (voulu) |
+| Offres pour ma carrière | `/offres-emploi-parcours` | non (voulu) |
 
-Le dossier **`code/`** contient les 11 fichiers concernés, **en entier**, rangés comme dans le
-dépôt Rebond (`code/shared/...` → `shared/...`). Ils partent de `main` au commit **`afb51e41`**
-(« corection git sync », 11/12/2026). Le dossier **`captures/`** montre le rendu attendu en
-1280 px et en 390 px (accueil et résultat avec compte). La capture du résultat en 390 px dépasse la taille maximale d'une capture : le bas de la page peut s'y répéter, ce n'est pas un bug.
+La mise à jour précédente de l'estimation de salaire est rangée dans
+[`estimation-salaire/`](estimation-salaire/README.md). **Si elle n'est pas encore intégrée, l'intégrer
+d'abord** : ce paquet a été fusionné et testé avec elle.
+
+## Contenu du dossier `nouveaux-lead-magnets/`
+
+- **`code/`** : tous les fichiers créés ou modifiés, **en entier**, rangés comme dans le dépôt Rebond
+  (`code/shared/ocean.ts` → `shared/ocean.ts`). Les fichiers existants modifiés y sont dans leur
+  version finale, déjà fusionnée pour les quatre outils et l'estimation de salaire.
+- **`tables.sql`** : le SQL exact des quatre tables.
+- **`fichiers-existants.diff`** : uniquement les modifications des fichiers qui existent déjà dans Rebond
+  (`App.tsx`, `publicRoutes.tsx`, `server/routes.ts`, etc.). Si `main` a bougé depuis le commit de départ,
+  appliquer ces morceaux à la main plutôt que d'écraser le fichier.
+- **`nouveaux-fichiers.txt`** et **`fichiers-modifies.txt`** : les deux listes.
+- **`captures/`** : le rendu attendu en visiteur, en 1440 px et en 390 px (accueil, premier écran du
+  questionnaire, résultat verrouillé). Les chiffres affichés viennent des bancs d'essai locaux.
+
+Point de départ : `main` au commit **`afb51e41`** (« corection git sync », 11/12/2026).
+
+---
+
+## Réponses à vos questions
+
+### 1. Découpage
+
+Oui : une tâche par outil, dans cet ordre. Il n'y a pas de socle partagé à construire, chaque outil a
+son propre stockage et son propre déblocage, sur le modèle exact du test RIASEC et de l'estimation de
+salaire.
+
+1. **Test OCEAN** : copie conforme du test RIASEC, le plus simple pour commencer.
+2. **Diagnostic de recherche d'emploi.**
+3. **Partir ou rester, puis Offres pour ma carrière.** Ces deux-là partagent trois fichiers
+   (`client/src/components/LeadLoadingScreen.tsx`, `server/lib/linkedinPublicIdentifier.ts`,
+   `server/lib/publicLeadProfileSearch.ts`) et la recherche de profil LinkedIn : les faire à la suite, Partir ou rester d'abord.
+
+Les fichiers existants touchés par plusieurs outils (`server/routes.ts`, `client/src/lib/publicRoutes.tsx`,
+`server/lib/publicLeadLimits.ts`, `shared/serverPublicPages.ts`, `client/src/App.tsx`, `package.json`, deux
+tests) ne reçoivent que des **ajouts** : une ligne d'import, une ligne d'enregistrement, une valeur de
+plus dans un type. À chaque tâche, n'ajouter que les lignes de l'outil en cours.
+
+Après chaque tâche : lancer ses tests, puis comparer écran par écran avec `captures/` en 1440 px et en
+390 px.
+
+### 2. Fidélité visuelle
+
+- **Copier les fichiers tels quels.** Ne réécrire ni les textes, ni la structure, ni les questions, ni les
+  animations. Les textes ont été validés un par un avec le client, une virgule compte.
+- **Les styles sont déjà isolés**, chaque outil a son préfixe de classes et ses variables locales,
+  déclarés dans la page elle-même :
+
+| Outil | Où sont les styles | Préfixes |
+|---|---|---|
+| Diagnostic | `<style>` dans les composants, racine `.dgn` (`DiagnosticLeadParts.tsx`) | `dgn-*` |
+| OCEAN | `<style>` dans les composants, comme RIASEC | `olr-*`, `ocean-*` |
+| Partir ou rester | `client/src/pages/LeaveLeadLanding.css` + `<style>` dans le résultat | `lll-*`, `llr-*`, `llk-*` |
+| Offres | `<style>` dans les pages | `olp-*`, `ofr-*`, `ofrp-*` |
+
+  Partir ou rester et Offres réutilisent aussi les classes `cvseo-*` de
+  `client/src/components/CvLeadSeoSections.css` (déjà en production pour `/analyse-cv`). Ne pas modifier
+  ce fichier ; si un jour il change, revérifier ces deux pages.
+- La police est Figtree, déjà chargée par Rebond. Aucune nouvelle police, aucun token global modifié.
+
+### 3. Floutage et sécurité
+
+Le contenu caché **ne quitte jamais le serveur** sans compte. Le flou CSS ne s'applique qu'à du texte de
+remplissage ou à des compteurs, jamais à la vraie donnée.
+
+| Outil | Fonction qui retire le contenu caché | Appelée dans |
+|---|---|---|
+| Diagnostic | `publicDiagnosticPreview()` (`shared/diagnosticLead.ts`) : 1 élément par liste + des compteurs | `server/routes/diagnosticLeadRoutes.ts` |
+| OCEAN | `publicOceanPreview()` (`server/services/oceanLeadInterpretation.ts`) : scores arrondis, métiers et mots-clés vidés | `server/routes/oceanLeadRoutes.ts` |
+| Partir ou rester | `publicLeaveOrStayPreview()` (`shared/leaveOrStay.ts`) : texte caché remplacé par une phrase de remplissage de même longueur | `server/routes/leaveLeadRoutes.ts` |
+| Offres | `offersLeadView()` (`shared/offersLead.ts`) : 3 offres visibles, les cartes verrouillées ne reçoivent qu'un identifiant factice et un score, jamais le titre, l'entreprise ni le lien | `server/routes/offersLeadRoutes.ts` |
+
+Chaque outil a un test qui vérifie qu'aucun texte caché ne part dans la réponse publique. Ne pas les
+retirer.
+
+### 4. Déblocage, connexion et reprise du résultat
+
+C'est déjà codé, avec le même mécanisme que RIASEC et l'estimation de salaire :
+
+1. Le visiteur clique sur un bouton de déblocage. L'identifiant du résultat est gardé en
+   `sessionStorage`, et `signupReturnTo` pointe vers la page du résultat.
+2. Le visiteur passe par l'inscription ou la connexion habituelle de Rebond (e-mail, Google, LinkedIn :
+   tout ce que propose déjà la fenêtre d'inscription). Offres propose en plus « Continuer avec LinkedIn »,
+   qui réutilise la route OAuth existante `/api/auth/linkedin`.
+3. Au retour, `App.tsx` renvoie vers le résultat, la page appelle la route de rattachement
+   (`POST /api/<outil>-lead/:id/claim`, authentifiée), qui refuse un résultat déjà rattaché à un autre
+   compte, puis le rapport complet s'affiche. Le rattachement attend la fin du choix de profil qui suit
+   l'inscription.
+
+| Outil | Clé `sessionStorage` | Route de rattachement |
+|---|---|---|
+| Diagnostic | `pendingDiagnosticLeadId` | `POST /api/diagnostic-lead/:id/claim` |
+| OCEAN | `pendingOceanLeadId` (+ `pendingOceanLeadIdentity`) | `POST /api/ocean-lead/:id/claim` |
+| Partir ou rester | `rebond.leaveOrStay.pendingClaim` | `POST /api/leave-lead/:id/claim` |
+| Offres | `offersLeadPendingClaim` | `POST /api/offers-lead/:id/claim` |
+
+### 5. Dans l'application, après connexion
+
+- **Où revoir le résultat :** à son adresse (`/<outil>/resultat/:id`), qui reste ouverte au compte
+  propriétaire. **Pas de page d'historique ni de fenêtre dans le profil dans cette livraison**, c'est le
+  même fonctionnement que RIASEC et l'estimation de salaire aujourd'hui. Ne pas en ajouter de votre
+  propre initiative : ce sera une décision séparée.
+- **Membre connecté :** les pages OCEAN s'affichent dans le cadre de l'application (`OceanAppFrame`,
+  comme RIASEC) ; les trois autres gardent leur mise en page publique.
+- **Réutilisation ailleurs :** seul OCEAN écrit ailleurs. Quand un résultat est rattaché, ses cinq scores
+  alimentent la table existante `user_personality_traits` (colonnes `openness`, `conscientiousness`…),
+  comme le quiz Big Five interne des masterclasses (`server/services/oceanResults.ts`). Le profil est
+  relisible par `GET /api/me/psychometric-tests/ocean`.
+- **Aucun appel IA.** Les quatre outils calculent leur résultat de façon déterministe, à partir des
+  réponses (diagnostic, OCEAN, partir ou rester) ou des offres en base (Offres). Pas de file d'attente,
+  pas de coût par résultat. Seule exception de coût : la recherche de profil LinkedIn (Partir ou rester,
+  Offres) appelle HarvestAPI, avec la clé et le service déjà utilisés par `/analyse-linkedin`.
+
+### 6. Routes publiques, SEO et base de données
+
+**Routes.** Toutes les pages sont déclarées dans le registre unique `client/src/lib/publicRoutes.tsx` :
+elles s'ouvrent de la même façon en visiteur et en membre. Le test `tests/publicRoutes.test.tsx` les
+couvre.
+
+**SEO.**
+- `/diagnostic-recherche-emploi` et `/test-ocean` sont indexées : déclarées dans
+  `shared/serverPublicPages.ts` (titre, description, canonique, FAQ et JSON-LD, HTML rendu côté serveur),
+  présentes dans le sitemap. Leurs sous-pages (questions, chargement, résultat) sont en
+  `noindex, nofollow` et `no-store`.
+- `/partir-ou-rester` et `/offres-emploi-parcours` sont **volontairement** en `noindex` et absentes du
+  sitemap. Ce n'est pas un oubli.
+
+**Base de données.** Quatre nouvelles tables, aucune table existante modifiée. Comme RIASEC et
+l'estimation de salaire, chaque table est créée au démarrage par un `CREATE TABLE IF NOT EXISTS` rejouable
+(sous verrou consultatif), **hors de `shared/schema.ts`** : ne pas les ajouter au schéma Drizzle, pour que
+`db:push` et Publish ne voient pas de différence de schéma. Résultats sans compte supprimés
+automatiquement (nettoyage toutes les heures), résultats rattachés gardés, supprimés avec le compte.
+
+| Table | Durée sans compte | Fichier |
+|---|---|---|
+| `diagnostic_lead_results` | 24 h | `server/services/diagnosticLeadStore.ts` |
+| `ocean_lead_results` | 24 h | `server/services/oceanResultSchema.ts` |
+| `leave_lead_results` | 7 jours | `server/services/leaveLeadStore.ts` |
+| `offers_lead_results` | 7 jours | `server/services/offersLeadStore.ts` |
+
+Le SQL exact est dans `nouveaux-lead-magnets/tables.sql`. Selon la règle du projet, votre compte rendu
+doit lister ces créations comme **« à refaire dans la base principale »**. **Rien ne part en production
+sans l'accord d'Hadrien.**
+
+---
+
+## Ce qu'il faut savoir en plus
+
+- **Quotas** (variables d'environnement facultatives, valeurs par défaut correctes) :
+  `DIAGNOSTIC_LEAD_IP_HOUR_LIMIT` (20), `DIAGNOSTIC_LEAD_IP_DAY_LIMIT` (60),
+  `DIAGNOSTIC_LEAD_GLOBAL_DAY_LIMIT` (5000), `OCEAN_LEAD_IP_HOUR_LIMIT` (5),
+  `OCEAN_LEAD_GLOBAL_HOUR_LIMIT` (500), `LEAVE_LEAD_IP_HOUR_LIMIT` / `_IP_DAY_LIMIT` / `_GLOBAL_DAY_LIMIT`,
+  `OFFERS_LEAD_IP_HOUR_LIMIT` / `_IP_DAY_LIMIT` / `_GLOBAL_DAY_LIMIT` / `_RESULT_MAX_CONCURRENT` (valeurs par
+  défaut dans `server/routes/leaveLeadRoutes.ts` et `server/routes/offersLeadRoutes.ts`). Aucune nouvelle
+  variable obligatoire. La recherche LinkedIn utilise la clé HarvestAPI déjà en place pour `/analyse-linkedin`.
+- **Offres pour ma carrière, d'où viennent les offres** : de la même recherche que la page `/emploi`
+  (`publicJobSearchService.searchJobs`, table `global_job_pool`). Le poste confirmé sert d'intitulé, la ville
+  de centre, la distance de rayon. La compatibilité est le score 0-100 de ce moteur, sans IA : une offre compte
+  à partir de 40, « très compatible » à partir de 80. On garde les 100 premières, la recherche s'arrête à 300
+  (« Plus de 300 offres… »). La recherche vectorielle d'`/emploi` n'est volontairement pas activée (elle
+  coûterait un appel d'embedding par recherche). Fichiers : `server/services/offersLeadSearch.ts`,
+  `server/lib/offersLeadRanking.ts`. La recherche de profil LinkedIn est mise en commun avec Partir ou rester
+  dans `server/lib/publicLeadProfileSearch.ts` (mêmes clés de quota qu'avant pour Partir ou rester).
+  Cette recherche n'a pas pu être essayée sur la vraie base avant livraison : la tester en premier sur la
+  base de développement, avec plusieurs postes et villes, avant toute mise en ligne.
+- **Liens vers les masterclasses** : le diagnostic et OCEAN pointent vers des pages précises du CMS
+  (`/app/learn/<masterclass>/<module>/<page>`), listées dans `shared/diagnosticLeadContent.ts` et
+  `client/src/lib/oceanPresentation.ts`. Un slug contient volontairement un caractère cyrillique (commenté
+  dans le fichier) : le garder tel quel. Vérifier en production que chaque lien ouvre bien sa page.
+- **Photos des coachs** (Valérie, Vincent, Laurent, Hervé, Natacha, Christian, Sabine) : chemins
+  `/public-objects/cms/...` déjà en production.
+- **Pied de page** : `MarketingFooter.tsx` reçoit un lien « Test OCEAN gratuit ».
+- **Bandeau « Accès IA non vérifiés »** : si la vérification des accès IA échoue, ce bandeau global de
+  l'application peut recouvrir le haut du cadre OCEAN pour un membre. C'est le même comportement que RIASEC
+  aujourd'hui : ne pas le corriger dans cette tâche.
+- **À ne pas livrer** : les dossiers `local-dev/` et `.local/` des bancs d'essai d'Hadrien ne font pas
+  partie de ce paquet. Ils ne sont pas dans `code/`.
+- **Un test échouait déjà avant ce paquet** : « preserves all pre-refactor metadata and sitemap values » dans
+  `tests/serverPublicPages.test.ts` (empreinte attendue `d8890ccc…`). Il échoue aussi sur `afb51e41` sans
+  aucune modification. Ce n'est pas une régression de ce paquet.
+
+## Tests
+
+| Commande | Tests |
+|---|---|
+| `npm run test:ocean-lead` | 25 |
+| `npm run test:diagnostic-lead` | 37 |
+| `npm run test:leave-lead` | 11 |
+| `npm run test:offers-lead` | 18 |
+
+Aucun n'a besoin de base ni d'IA (stockage en mémoire). Lancer aussi `npx tsc --noEmit`,
+`tests/publicRoutes.test.tsx` et `tests/serverPublicPages.test.ts`.
 
 ---
 
@@ -36,213 +213,43 @@ dépôt Rebond (`code/shared/...` → `shared/...`). Ils partent de `main` au co
 À donner tel quel à l'Agent Replit :
 
 ```text
-Mise à jour de l'estimation de salaire (/estimation-salaire), déjà en ligne sur Rebond.
+Intègre dans Rebond quatre nouveaux lead magnets, à l'identique : Diagnostic de recherche d'emploi
+(/diagnostic-recherche-emploi), Test OCEAN (/test-ocean), Partir ou rester (/partir-ou-rester) et
+Offres pour ma carrière (/offres-emploi-parcours).
 
-Tout est dans le dépôt GitHub public https://github.com/hadriun10/rebond-lead-magnets :
-- README.md : la mission complète, à lire EN ENTIER avant d'écrire la moindre ligne ;
-- code/ : les 11 fichiers modifiés ou ajoutés, en entier, rangés comme dans Rebond (code/shared/... → shared/...) ;
-- captures/ : le rendu attendu (accueil et résultat, 1280 px et 390 px).
+Tout est dans le dépôt public https://github.com/hadriun10/rebond-lead-magnets, dossier
+nouveaux-lead-magnets/. Lis d'abord le README.md à la racine en entier : il répond point par point à tes
+questions (découpage, fidélité visuelle, floutage côté serveur, déblocage après inscription, résultat dans
+l'app, routes, SEO, base de données).
 
-ÉTAPE 1 — Lire et comparer, avant toute modification
-1. Clone le dépôt dans un dossier temporaire hors de Rebond (par exemple /tmp/rebond-lead-magnets).
-2. Lis le README en entier, y compris les sections « Les textes, mot pour mot », « Le nouveau fonctionnement des atouts » et « Le bloc de négociation ».
-3. Pour CHACUN des 11 fichiers de code/, affiche la différence complète avec la version actuelle de Rebond :
-   git diff --no-index <fichier de Rebond> /tmp/rebond-lead-magnets/code/<même chemin>
-   Lis chaque différence ligne par ligne. Les fichiers :
-   - shared/salaryGrid.ts
-   - shared/salaryLeadEngine.ts
-   - shared/salaryEstimateSeo.ts
-   - shared/serverPublicPages.ts
-   - server/salaryEstimateSeoHtml.ts
-   - client/src/pages/SalaryLeadAnalysis.tsx
-   - client/src/pages/SalaryLeadResult.tsx
-   - client/src/components/SalaryLeadInsights.tsx
-   - tests/salaryLeadEngine.test.ts
-   - tests/salaryLeadFidelity.test.ts
-   - tests/salaryLeadNegotiation.test.tsx (nouveau fichier : il n'existe pas encore dans Rebond, copie-le)
-4. Vérifie avec « git log afb51e41..HEAD -- <fichier> » si l'un de ces fichiers a changé sur main depuis le commit afb51e41.
-5. Avant de modifier quoi que ce soit, fais-moi un résumé : pour chaque fichier, ce que la différence change, et si main l'a modifié entre-temps.
+Si la mise à jour de l'estimation de salaire (dossier estimation-salaire/) n'est pas encore intégrée,
+commence par elle.
 
-ÉTAPE 2 — Appliquer
-- Fichier non modifié sur main depuis afb51e41 : remplace-le par sa version de code/, à l'identique.
-- Fichier modifié sur main depuis : reporte uniquement les changements de ce paquet dans la version actuelle, sans rien écraser d'autre, et dis-moi lesquels.
-- Aucune retouche de texte, de design ni de chiffre. Les textes ont été validés par le client un par un, et les chiffres de shared/salaryGrid.ts viennent de l'étude Apec 2026.
-- Ne touche à aucun autre fichier.
+Règles :
+1. Une tâche par outil, dans cet ordre : Test OCEAN, Diagnostic, Partir ou rester, Offres.
+2. Copie les fichiers de nouveaux-lead-magnets/code/ tels quels. Ne réécris aucun texte, aucune question,
+   aucun style. Pour les fichiers qui existent déjà (liste dans fichiers-modifies.txt), applique les
+   ajouts de fichiers-existants.diff, sans écraser ce qui a pu changer dans main depuis afb51e41.
+3. Ne mets pas les nouvelles tables dans shared/schema.ts : elles se créent au démarrage
+   (CREATE TABLE IF NOT EXISTS), comme RIASEC. Le SQL est dans tables.sql ; liste-le dans ton compte rendu
+   comme « à refaire dans la base principale ».
+4. Après chaque outil : npx tsc --noEmit, son script de test (npm run test:ocean-lead,
+   test:diagnostic-lead, test:leave-lead, test:offers-lead), tests/publicRoutes.test.tsx et
+   tests/serverPublicPages.test.ts. Puis compare chaque écran avec captures/ en 1440 px et en 390 px,
+   en visiteur et avec un compte.
+5. Pour Offres : essaie la recherche d'offres sur la base de développement avec plusieurs postes et
+   villes, et donne-moi le nombre d'offres trouvées pour chacun.
+6. N'ajoute rien qui n'est pas demandé (pas de page d'historique, pas de refonte).
+7. Ne publie rien en production et ne touche pas à la base de production : prépare, teste, puis
+   attends mon accord.
 
-ÉTAPE 3 — Vérifier
-1. npm run check : zéro erreur.
-2. npm run test:salary-lead : tout doit passer, sauf deux échecs qui existent déjà sur main avant cette mise à jour :
-   - serverPublicPages.test.ts › « preserves all pre-refactor metadata… » (pages /cv/...) ;
-   - salaryLeadRoutes.test.ts, qui a besoin d'une base de test.
-   Tout autre échec est un problème : montre-le-moi.
-3. Lance l'app, fais une estimation avec un vrai CV et vérifie :
-   - chaque texte du tableau « Les textes, mot pour mot » du README, un par un, sur la page d'accueil, sur la page de résultat, dans la balise <title> et dans la meta description ;
-   - la section « Les éléments qui font varier votre estimation » : une seule liste en lignes avec interrupteurs et un total. Clique un atout éteint : il s'allume, passe en « Ajouté par vous », et la fourchette et le total changent. Reclique : tout revient comme avant ;
-   - pour un métier commercial ou de direction, la ligne « Avec le variable habituel du métier, comptez environ … par an. » s'affiche sous la fourchette. Pour un développeur, elle ne s'affiche pas ;
-   - sans compte, les montants (y compris ceux de cette ligne) sont floutés ;
-   - le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, montants visibles avec compte et floutés sans compte, suivi du lien « Suivre la masterclass » qui ouvre /app/learn/entretien/negociation/nego-intro (après connexion pour un visiteur) ; sur l'accueil, la section « Prétentions salariales : comment négocier son salaire » apparaît entre les critères et les sources ;
-   - la FAQ affiche les 5 nouvelles questions (Apec, cadre débutant, prétentions salariales, négocier son salaire, augmentation) ;
-   - le titre de l'accueil tient sur deux lignes sans cacher le sous-titre, en 1280 px et en 390 px.
-4. Prends des captures de l'accueil et du résultat, en 1280 px et en 390 px, et compare-les à celles du dossier captures/. Seuls les montants peuvent différer. Tout autre écart visible est un bug à corriger.
-
-ÉTAPE 4 — Mettre en ligne
-Quand tout est bon, fais un seul commit sur main avec ce message :
-Estimation de salaire : grille Apec 2026, variable habituel, conseils de négociation, textes revus
-
-Termine par un compte rendu :
-- la liste des fichiers remplacés ;
-- ce que tu as dû adapter, s'il y en a ;
-- le résultat de npm run check et des tests ;
-- les captures prises.
+À la fin, donne-moi un compte rendu par outil : fichiers ajoutés et modifiés, résultats des tests,
+écarts visuels restants, opérations de base à refaire en production.
 ```
-
-### 1. Remplacer les fichiers
-
-- Si `main` n'a pas touché ces fichiers depuis `afb51e41` (vérifier avec
-  `git log afb51e41..HEAD -- <fichier>`), **remplacer chaque fichier par sa version de `code/`**,
-  à l'identique.
-- Si un fichier a bougé sur `main` depuis, ne reprendre que les changements de ce paquet (liste
-  ci-dessous) dans la version actuelle de `main`, sans écraser le reste.
-- **Aucune retouche de texte ni de design** : tous les textes ont été validés par le client.
-
-| Fichier | Ce qui change |
-|---|---|
-| `shared/salaryGrid.ts` | Grille v2 (`rebond-2.0-apec-2026`), champ `variable` par métier, Île-de-France à 1,12 |
-| `shared/salaryLeadEngine.ts` | Champ `withVariable` du rapport (masqué dans l'aperçu), levier Île-de-France calculé depuis le coefficient |
-| `client/src/pages/SalaryLeadResult.tsx` | Phrases autour du chiffre, ligne du variable, titre de la section des atouts, nouvelle section « Trois conseils pour négocier votre salaire », note de méthode |
-| `client/src/components/SalaryLeadInsights.tsx` | Atouts en liste avec interrupteurs et total, légende en colonnes, textes, nouveau composant `SalaryNegotiation` |
-| `client/src/pages/SalaryLeadAnalysis.tsx` | Titre, sous-titre, mise en page du haut, nouvelle section négociation, sources (Apec), +12 % |
-| `server/salaryEstimateSeoHtml.ts` | Même titre, même section négociation et mêmes sources dans le HTML lu par les robots |
-| `shared/salaryEstimateSeo.ts` | Balise title, meta description, FAQ à +12 % |
-| `shared/serverPublicPages.ts` | H1 de la page dans le plan du site |
-| `tests/salaryLeadEngine.test.ts` | 3 tests du variable (affiché, absent, masqué sans compte) |
-| `tests/salaryLeadFidelity.test.ts` | Nouveau H1, empreinte de la nouvelle grille |
-| `tests/salaryLeadNegotiation.test.tsx` | **Nouveau fichier** : 3 tests du bloc de négociation (conseils et lien masterclass, métier sans variable, montants cachés sans compte) |
-
-### Les textes, mot pour mot
-
-Tous ces textes sont déjà dans les fichiers de `code/`. Ils sont listés ici pour vérifier qu'aucun
-n'a été perdu ou reformulé. **Ne rien reformuler.**
-
-| Endroit | Avant | Après |
-|---|---|---|
-| Titre de la page d'accueil (H1, aussi dans le HTML robots et le plan du site) | Quel salaire valez-vous sur le marché de l'emploi ? | **Estimation de salaire gratuite : combien valez-vous sur le marché ?** |
-| Balise `<title>` | Quel salaire valez-vous ? Estimation gratuite depuis votre CV \| Rebond | **Simulateur de salaire gratuit sur les données Apec 2026 \| Rebond** |
-| Meta description | Découvrez le salaire auquel vous pouvez prétendre : … | **Simulateur de salaire gratuit : estimez votre salaire à partir de votre CV ou LinkedIn, selon métier, expérience et région, sur les données Apec 2026. En moins d'une minute.** |
-| Sous-titre de l'accueil | Déposez votre CV ou votre profil LinkedIn : en moins d'une minute, vous savez… | **Déposez votre CV ou votre profil LinkedIn. En moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et sur quoi négocier.** |
-| Critère « Votre région » (accueil) et FAQ | Environ 15 % de plus en Île-de-France… | **Environ 12 % de plus en Île-de-France…** |
-| Sources (accueil + HTML robots), 1re carte | Les baromètres des cabinets de recrutement / Les études de rémunération 2026 de Hays… | **L'Apec pour les cadres** / **Son étude 2026 sur les salaires de 19 000 cadres en poste, métier par métier, selon l'âge et la région.** |
-| Sources, 2e carte | Les grilles conventionnelles / Les minima de la convention collective… | **Les grilles des autres métiers** / **Les baromètres 2026 de Hays, Michael Page et Page Personnel, la convention de la Métallurgie et le SMIC 2026.** |
-| Résultat, au-dessus du chiffre | Sur le marché du travail, vous pouvez estimer une rémunération d'approximativement : | **Pour un profil comme le vôtre, les entreprises paient** |
-| Résultat, sous le chiffre | brut par an, soit environ … | **brut fixe par an, hors variable, soit environ …** |
-| Résultat, nouvelle ligne (si variable) | — | **Avec le variable habituel du métier, comptez environ X € à Y € par an.** |
-| Résultat, phrase de prudence | C'est une estimation, et elle peut se tromper : … | **C'est un ordre de grandeur, pas une promesse. Le montant réel dépend de l'entreprise, du poste et de votre négociation.** |
-| Légende de la barre de calcul, dernière ligne | Ce que vous ajouteriez en les rendant visibles | **Ce que vous gagneriez avec ces atouts** |
-| Titre de la section des atouts | Les éléments qui peuvent faire gonfler votre salaire | **Les éléments qui font varier votre estimation** |
-| Phrase sous ce titre | (deux groupes avec leurs propres titres et phrases) | **Nous avons raté un atout de votre parcours ? Activez-le pour que votre estimation soit mise à jour.** |
-| Accueil (+ HTML robots), nouvelle section | — | Titre **Prétentions salariales : comment négocier son salaire** ; phrase **Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.** ; trois cartes : **Votre cible et votre plancher** / **Le salaire à viser et celui sous lequel ne pas descendre, calculés sur votre profil.** — **Vos prétentions salariales** / **Une fourchette en brut annuel fixe, prête à dire au recruteur.** — **Votre salaire actuel** / **Quoi répondre si on vous le demande, pour recentrer sur vos attentes.** ; puis la phrase **Pour décoder une offre et répondre aux objections, suivez notre masterclass « Négocier son salaire ».** (le titre de la masterclass est un lien vers `/app/learn/entretien/negociation/nego-intro`) |
-| FAQ (accueil + HTML robots + données structurées FAQPage) | « Comment négocier avec cette estimation ? » | Question retirée. **5 nouvelles questions**, texte exact dans `shared/salaryEstimateSeo.ts` : « Ce simulateur de salaire utilise-t-il les données de l'Apec ? », « Quel est le salaire d'un cadre débutant ? », « Quelles prétentions salariales annoncer ? », « Comment négocier son salaire en entretien ? », « Comment demander une augmentation de salaire ? » |
-| Résultat, nouvelle section (après les atouts) | — | Titre **Trois conseils pour négocier votre salaire**, puis les trois conseils décrits dans « Le bloc de négociation » ci-dessous |
-| Note de méthode en bas du résultat | … calculée à partir de notre grille par métier, niveau d'expérience et région ; … | **… construite sur l'étude Apec 2026 des salaires des cadres. Votre parcours vous place ensuite dans cette fourchette. Le variable habituel vient de la même étude. Le net est une approximation.** |
-
-### Le nouveau fonctionnement des atouts
-
-Avant, les atouts étaient en **deux groupes de cartes carrées** : « Les éléments que nous avons
-déjà comptés » et « Absents de votre parcours », avec un bouton « Je l'ai » sur les absents.
-
-Maintenant (`SalaryDrivers` dans `SalaryLeadInsights.tsx`), c'est **une seule liste en lignes**,
-dans une carte, avec un total en bas :
-
-- **Chaque ligne** : un interrupteur à gauche, le nom de l'atout et une ligne de détail au milieu,
-  le montant à droite.
-- **Atout trouvé dans le CV** : interrupteur allumé et grisé (non cliquable), détail = la citation
-  du CV entre « », ou « Trouvé dans votre parcours », montant vert avec « compté ».
-- **Atout absent** : interrupteur éteint, détail en vert « Vous l'avez ? Activez-le. », montant gris
-  avec « possibles, soit +X % ». **Toute la ligne est cliquable** : le clic allume l'interrupteur et
-  recalcule l'estimation dans le navigateur (même fonction `onToggle` qu'avant).
-- **Atout ajouté par la personne** : interrupteur allumé, détail « Ajouté par vous », montant avec
-  « compté ». Un nouveau clic le retire.
-- **Total en bas** : « Vos atouts comptés » et la somme des atouts allumés.
-- Ordre : trouvés, puis ajoutés, puis absents (du plus rentable au moins rentable).
-- Les lignes cliquables sont des `<button role="switch" aria-checked>`. Le `data-testid`
-  `salary-claim-<clé>` reste sur les lignes éteintes.
-- **Sans compte** : la carte entière est sous la pastille « N gains cachés », montants floutés ;
-  un clic sur une ligne fait défiler vers le bloc de déblocage, comme avant.
-
-**La légende sous la barre de calcul** passe de deux colonnes alignées en grille (qui laissaient
-des trous blancs) à deux colonnes où chaque ligne garde sa propre hauteur (`columns: 2`).
-
-**Le haut de l'accueil** : le titre est plus long. Il est équilibré sur deux lignes
-(`text-wrap: balance`) et les cartes remontent moins sur le bandeau vert, pour ne plus cacher le
-sous-titre (marges `.sla-hero` réduites, classe `sla-page-hero`).
-
-### Le bloc de négociation (rapport)
-
-Les conseils suivent la méthode du module **« Négocier son salaire »** de la masterclass « Réussir
-ses entretiens » (`/app/learn/entretien/negociation/nego-intro`) : cible et plancher, prétentions
-en fourchette brut annuel fixe, réponse sur le salaire actuel. Mêmes mots, mêmes phrases types.
-
-Composant `SalaryNegotiation` (`SalaryLeadInsights.tsx`), placé dans `SalaryLeadResult.tsx` juste
-après la section des atouts et avant le bloc masterclass général. Trois cartes numérotées, côte à
-côte en ordinateur, empilées en mobile, chiffrées avec le rapport :
-
-1. **Fixez votre cible et votre plancher** — « Votre cible est de **[haut de la fourchette]** brut
-   annuel fixe. Votre plancher est de **[bas de la fourchette]**, le bas de votre fourchette.
-   Décidez aussi de votre seuil de refus, le montant sous lequel vous déclinez l'offre. »
-2. **Annoncez une fourchette, en brut annuel fixe** — « « Je vise entre **[cible]** et **[cible
-   + 8 %, arrondi au millier]** brut annuel fixe, selon le package. Quelle est la fourchette prévue
-   pour le poste ? » Le bas de votre fourchette correspond à votre cible. » Si le métier a un
-   variable habituel, la carte ajoute « Le variable de votre métier, environ **[montant]** par an,
-   se discute ensuite avec le reste du package. »
-3. **Recentrez si on vous demande votre salaire actuel** — « « Mon salaire actuel correspond à un
-   autre périmètre. Pour ce poste, mes attentes se situent entre **[cible]** et **[cible + 8 %]**. »
-   Votre salaire passé ne fixe pas votre valeur sur le marché. »
-
-Sous les trois cartes, **un lien vers la masterclass** (bandeau vert clair) : titre « Masterclass
-« Négocier son salaire » », texte « Décodez une offre, répondez aux objections du recruteur et
-entraînez-vous face à Rebond IA. », bouton « Suivre la masterclass ». Lien relatif
-`/app/learn/entretien/negociation/nego-intro` : un visiteur sans compte passe par la connexion
-puis arrive sur la masterclass. Événement PostHog `salary_lead_negotiation_masterclass_clicked`
-(`{ locked }` dans le rapport, `{ from: "landing" }` sur l'accueil).
-
-Sans compte : les textes restent visibles, **les montants sont floutés**, le lien reste actif.
-
-### 2. Vérifier
-
-- `npm run check` : aucune erreur.
-- `npm run test:salary-lead` : tout passe, sauf deux échecs **qui existent déjà sur `main`** et
-  ne viennent pas de ce paquet :
-  - `serverPublicPages.test.ts` › « preserves all pre-refactor metadata… » (pages `/cv/...`) ;
-  - `salaryLeadRoutes.test.ts`, qui a besoin d'une base de données de test.
-- Faire une estimation avec un vrai CV et comparer l'accueil et le résultat aux captures, en
-  1280 px et en 390 px. Seuls les montants peuvent différer.
-- Sur un résultat avec compte : cliquer un atout absent (l'interrupteur s'allume, la ligne passe
-  en « Ajouté par vous », la fourchette et le total changent), puis recliquer (tout revient).
-  Vérifier aussi qu'aucun texte du tableau « Les textes, mot pour mot » ne manque.
-- Le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, avec les bons
-  montants (avec compte) ou floutés (sans compte). Pour un développeur, le conseil 2 est « Négociez
-  le fixe avant les avantages ». La section « Prétentions salariales : comment négocier son salaire » apparaît
-  sur l'accueil entre les critères et les sources.
-- Contrôle de cohérence : pour un directeur commercial senior en région, la fourchette fixe
-  tourne autour de 70-80 k€, avec une ligne « variable habituel » d'environ +15 k€. Pour un
-  développeur, aucune ligne de variable ne s'affiche.
-
-### 3. Mettre en ligne
-
-Commit sur `main`, avec ce message :
-
-```
-Estimation de salaire : grille Apec 2026, variable habituel, conseils de négociation, textes revus
-```
-
-Les rapports déjà calculés (gardés 1 h) s'affichent sans la ligne du variable : c'est prévu,
-le champ est facultatif.
 
 ---
 
 ## Historique de ce dépôt
 
-- 12/11/2026 : première livraison (salaire + RIASEC), par patch.
-- 13/11 → 06/12/2026 : dossier `code/` complet lu par l'Agent Replit ; RIASEC puis l'estimation
-  de salaire mis en ligne.
-- 15/12/2026 : cette mise à jour (Apec, variable, textes).
+- 16/12/2026 : quatre nouveaux lead magnets (ce document).
+- 15/12/2026 : mise à jour de l'estimation de salaire, voir [`estimation-salaire/`](estimation-salaire/README.md).

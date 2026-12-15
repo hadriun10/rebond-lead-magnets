@@ -20,13 +20,14 @@ const profile = (overrides: Partial<SalaryProfile> = {}): SalaryProfile => ({
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[ \n\t]+/g, " ");
 
 describe("conseils de négociation du rapport", () => {
-  it("donne le chiffre à annoncer, le variable du métier et les atouts qui le justifient", () => {
+  it("donne le chiffre à annoncer, le variable du métier et la réponse sur le salaire actuel", () => {
     const report = estimateSalary(profile(), "cv", NOW);
     const html = text(renderToStaticMarkup(<SalaryNegotiation report={report} />));
     expect(html).toContain(`Visez ${formatEuros(report.range.max)}`);
     expect(html).toContain("Négociez le fixe avant le variable");
     expect(html).toContain(formatEuros(report.withVariable!.min - report.range.min));
-    expect(html).toContain("Justifiez votre chiffre par vos atouts");
+    expect(html).toContain("Ne donnez pas votre salaire actuel");
+    expect(html).toContain(`soit ${formatEuros(report.range.max)} brut par an`);
   });
 
   it("parle des avantages, pas du variable, quand le métier n'en a pas", () => {

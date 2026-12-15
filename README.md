@@ -14,8 +14,11 @@ L'estimation de salaire (`/estimation-salaire`) est déjà en ligne. Ce paquet l
 4. **Textes revus avec le client** : titre de la page, balise title, meta description, phrases
    autour du chiffre, section des atouts, sources citant l'Apec.
 5. **Trois conseils pour négocier** : nouveau bloc dans le rapport (chiffre à annoncer, fixe puis
-   variable, atouts qui justifient le chiffre), calculé sur le rapport, sans appel IA. La page
-   d'accueil l'annonce dans une nouvelle section « Arrivez en entretien avec les bons chiffres ».
+   variable, ne pas donner son salaire actuel), calculé sur le rapport, sans appel IA. La page
+   d'accueil l'annonce dans une nouvelle section « Prétentions salariales : comment négocier son salaire ».
+7. **SEO** : balise title et meta description sur « simulateur de salaire » et « Apec », 5 nouvelles
+   questions dans la FAQ (Apec, cadre débutant, prétentions salariales, négocier son salaire,
+   augmentation).
 6. **Mise en page** : les atouts deviennent une liste en lignes avec un interrupteur et un total ;
    la légende sous la barre de calcul passe en colonnes ; le titre long de l'accueil tient sur
    deux lignes équilibrées sans cacher le sous-titre.
@@ -76,7 +79,8 @@ Tout est dans le dépôt GitHub public https://github.com/hadriun10/rebond-lead-
    - la section « Les éléments qui font varier votre estimation » : une seule liste en lignes avec interrupteurs et un total. Clique un atout éteint : il s'allume, passe en « Ajouté par vous », et la fourchette et le total changent. Reclique : tout revient comme avant ;
    - pour un métier commercial ou de direction, la ligne « Avec le variable habituel du métier, comptez environ … par an. » s'affiche sous la fourchette. Pour un développeur, elle ne s'affiche pas ;
    - sans compte, les montants (y compris ceux de cette ligne) sont floutés ;
-   - le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, montants visibles avec compte et floutés sans compte ; sur l'accueil, la section « Arrivez en entretien avec les bons chiffres » apparaît entre les critères et les sources ;
+   - le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, montants visibles avec compte et floutés sans compte ; sur l'accueil, la section « Prétentions salariales : comment négocier son salaire » apparaît entre les critères et les sources ;
+   - la FAQ affiche les 5 nouvelles questions (Apec, cadre débutant, prétentions salariales, négocier son salaire, augmentation) ;
    - le titre de l'accueil tient sur deux lignes sans cacher le sous-titre, en 1280 px et en 390 px.
 4. Prends des captures de l'accueil et du résultat, en 1280 px et en 390 px, et compare-les à celles du dossier captures/. Seuls les montants peuvent différer. Tout autre écart visible est un bug à corriger.
 
@@ -122,8 +126,8 @@ n'a été perdu ou reformulé. **Ne rien reformuler.**
 | Endroit | Avant | Après |
 |---|---|---|
 | Titre de la page d'accueil (H1, aussi dans le HTML robots et le plan du site) | Quel salaire valez-vous sur le marché de l'emploi ? | **Estimation de salaire gratuite : combien valez-vous sur le marché ?** |
-| Balise `<title>` | Quel salaire valez-vous ? Estimation gratuite depuis votre CV \| Rebond | **Estimation de salaire gratuite : combien valez-vous ? \| Rebond** |
-| Meta description | Découvrez le salaire auquel vous pouvez prétendre : … | **Estimez gratuitement votre salaire à partir de votre CV ou LinkedIn : fourchette brute selon métier, expérience et région, en moins d'une minute.** |
+| Balise `<title>` | Quel salaire valez-vous ? Estimation gratuite depuis votre CV \| Rebond | **Simulateur de salaire gratuit sur les données Apec 2026 \| Rebond** |
+| Meta description | Découvrez le salaire auquel vous pouvez prétendre : … | **Simulateur de salaire gratuit : estimez votre salaire à partir de votre CV ou LinkedIn, selon métier, expérience et région, sur les données Apec 2026. En moins d'une minute.** |
 | Sous-titre de l'accueil | Déposez votre CV ou votre profil LinkedIn : en moins d'une minute, vous savez… | **Déposez votre CV ou votre profil LinkedIn. En moins d'une minute, vous savez combien le marché paie un profil comme le vôtre, et sur quoi négocier.** |
 | Critère « Votre région » (accueil) et FAQ | Environ 15 % de plus en Île-de-France… | **Environ 12 % de plus en Île-de-France…** |
 | Sources (accueil + HTML robots), 1re carte | Les baromètres des cabinets de recrutement / Les études de rémunération 2026 de Hays… | **L'Apec pour les cadres** / **Son étude 2026 sur les salaires de 19 000 cadres en poste, métier par métier, selon l'âge et la région.** |
@@ -135,7 +139,8 @@ n'a été perdu ou reformulé. **Ne rien reformuler.**
 | Légende de la barre de calcul, dernière ligne | Ce que vous ajouteriez en les rendant visibles | **Ce que vous gagneriez avec ces atouts** |
 | Titre de la section des atouts | Les éléments qui peuvent faire gonfler votre salaire | **Les éléments qui font varier votre estimation** |
 | Phrase sous ce titre | (deux groupes avec leurs propres titres et phrases) | **Nous avons raté un atout de votre parcours ? Activez-le pour que votre estimation soit mise à jour.** |
-| Accueil (+ HTML robots), nouvelle section | — | Titre **Arrivez en entretien avec les bons chiffres** ; phrase **Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.** ; trois cartes : **Le chiffre à annoncer** / **Le haut de votre fourchette, pour garder de la marge face au recruteur.** — **Le fixe, puis le variable** / **Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord.** — **Les atouts à mettre en avant** / **Ceux de votre parcours qui pèsent le plus, avec ce qu'ils valent en euros.** |
+| Accueil (+ HTML robots), nouvelle section | — | Titre **Prétentions salariales : comment négocier son salaire** ; phrase **Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.** ; trois cartes : **Le chiffre à annoncer** / **Vos prétentions salariales, dans le haut de votre fourchette, pour garder de la marge face au recruteur.** — **Le fixe, puis le variable** / **Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord.** — **Votre salaire actuel** / **Pourquoi ne pas le donner en entretien, et quoi répondre à la place.** |
+| FAQ (accueil + HTML robots + données structurées FAQPage) | « Comment négocier avec cette estimation ? » | Question retirée. **5 nouvelles questions**, texte exact dans `shared/salaryEstimateSeo.ts` : « Ce simulateur de salaire utilise-t-il les données de l'Apec ? », « Quel est le salaire d'un cadre débutant ? », « Quelles prétentions salariales annoncer ? », « Comment négocier son salaire en entretien ? », « Comment demander une augmentation de salaire ? » |
 | Résultat, nouvelle section (après les atouts) | — | Titre **Trois conseils pour négocier votre salaire**, puis les trois conseils décrits dans « Le bloc de négociation » ci-dessous |
 | Note de méthode en bas du résultat | … calculée à partir de notre grille par métier, niveau d'expérience et région ; … | **… construite sur l'étude Apec 2026 des salaires des cadres. Votre parcours vous place ensuite dans cette fourchette. Le variable habituel vient de la même étude. Le net est une approximation.** |
 
@@ -183,14 +188,11 @@ ordinateur, empilées en mobile. Les textes sont calculés à partir du rapport 
    d'objectifs et n'est jamais garanti. Obtenez d'abord le bon fixe, puis discutez des objectifs. »
    Sinon : **Négociez le fixe avant les avantages** — « Le fixe sert de base à vos augmentations et
    à votre prochain salaire. Les primes, le télétravail ou les congés se discutent ensuite. »
-3. Si le parcours a des atouts (trouvés ou ajoutés par la personne) : **Justifiez votre chiffre par
-   vos atouts** — « [les deux atouts qui rapportent le plus] valent environ **[total]** par an sur le
-   marché. Préparez un exemple précis pour chacun. » Sinon : **Justifiez votre chiffre par vos
-   résultats** — « Préparez deux résultats chiffrés de vos derniers postes. Ce sont eux qui font
-   accepter le haut de la fourchette. »
+3. **Ne donnez pas votre salaire actuel** — « Si on vous le demande, répondez par votre prétention,
+   soit **[haut de la fourchette]** brut par an. Votre salaire passé ne fixe pas votre valeur sur le
+   marché. »
 
-Sans compte : les textes restent visibles, **les montants sont floutés**. Activer un atout dans la
-liste met à jour le conseil 3.
+Sans compte : les textes restent visibles, **les montants sont floutés**.
 
 ### 2. Vérifier
 
@@ -206,7 +208,7 @@ liste met à jour le conseil 3.
   Vérifier aussi qu'aucun texte du tableau « Les textes, mot pour mot » ne manque.
 - Le bloc « Trois conseils pour négocier votre salaire » apparaît après les atouts, avec les bons
   montants (avec compte) ou floutés (sans compte). Pour un développeur, le conseil 2 est « Négociez
-  le fixe avant les avantages ». La section « Arrivez en entretien avec les bons chiffres » apparaît
+  le fixe avant les avantages ». La section « Prétentions salariales : comment négocier son salaire » apparaît
   sur l'accueil entre les critères et les sources.
 - Contrôle de cohérence : pour un directeur commercial senior en région, la fourchette fixe
   tourne autour de 70-80 k€, avec une ligne « variable habituel » d'environ +15 k€. Pour un

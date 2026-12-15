@@ -62,9 +62,9 @@ const INPUTS = [
 ];
 
 const NEGOTIATION = [
-  { title: "Le chiffre à annoncer", text: "Le haut de votre fourchette, pour garder de la marge face au recruteur." },
+  { title: "Le chiffre à annoncer", text: "Vos prétentions salariales, dans le haut de votre fourchette, pour garder de la marge face au recruteur." },
   { title: "Le fixe, puis le variable", text: "Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord." },
-  { title: "Les atouts à mettre en avant", text: "Ceux de votre parcours qui pèsent le plus, avec ce qu'ils valent en euros." },
+  { title: "Votre salaire actuel", text: "Pourquoi ne pas le donner en entretien, et quoi répondre à la place." },
 ];
 
 const SOURCES = [
@@ -438,7 +438,7 @@ export default function SalaryLeadAnalysis({ onOpenLogin, onOpenRegister, isAuth
         </section>
 
         <section className="sla-section" aria-labelledby="sla-nego-title">
-          <h2 id="sla-nego-title">Arrivez en entretien avec les bons chiffres</h2>
+          <h2 id="sla-nego-title">Prétentions salariales : comment négocier son salaire</h2>
           <p className="sla-sources-intro">Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.</p>
           <div className="sla-inputs">
             {NEGOTIATION.map((tip) => <div key={tip.title}><b>{tip.title}</b><p>{tip.text}</p></div>)}

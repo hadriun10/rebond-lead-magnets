@@ -214,7 +214,7 @@ export function SalaryReportContent({ result, authenticated: isAuthenticated, on
 
             <section className="slr-block" aria-labelledby="slr-nego">
               <h2 id="slr-nego">Trois conseils pour négocier votre salaire</h2>
-              <SalaryNegotiation report={report} claimed={claimed} masked={gated} />
+              <SalaryNegotiation report={report} masked={gated} />
             </section>
 
             <MasterclassPromo

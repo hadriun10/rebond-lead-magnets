@@ -156,16 +156,11 @@ export function SalaryDrivers({ drivers, claimed = [], onToggle, masked = false,
 
 /**
  * Trois conseils pour négocier, tirés du rapport : le chiffre à annoncer, l'ordre fixe puis
- * variable, et les atouts qui justifient le haut de la fourchette. Aucun appel IA de plus.
+ * variable, et ne pas donner son salaire actuel. Aucun appel IA de plus.
  */
-export function SalaryNegotiation({ report, claimed = [], masked = false }: { report: SalaryLeadReport; claimed?: string[]; masked?: boolean }) {
+export function SalaryNegotiation({ report, masked = false }: { report: SalaryLeadReport; masked?: boolean }) {
   const amount = (value: number, fake = "00 000 €") => masked ? <Masked>{fake}</Masked> : <strong>{formatEuros(value)}</strong>;
   const variable = report.withVariable ? report.withVariable.min - report.range.min : 0;
-  const assets = report.drivers
-    .filter((driver) => driver.present || claimed.includes(driver.key))
-    .sort((a, b) => b.gain - a.gain)
-    .slice(0, 2);
-  const assetsGain = assets.reduce((sum, driver) => sum + Math.max(driver.gain, 0), 0);
   const tips: Array<{ title: string; text: ReactNode }> = [
     {
       title: "Annoncez votre chiffre en premier",
@@ -180,15 +175,10 @@ export function SalaryNegotiation({ report, claimed = [], masked = false }: { re
           title: "Négociez le fixe avant les avantages",
           text: <>Le fixe sert de base à vos augmentations et à votre prochain salaire. Les primes, le télétravail ou les congés se discutent ensuite.</>,
         },
-    assets.length
-      ? {
-          title: "Justifiez votre chiffre par vos atouts",
-          text: <>{assets.map((driver) => driver.label.toLowerCase()).join(" et ").replace(/^./, (c) => c.toUpperCase())} {assets.length > 1 ? "valent" : "vaut"} environ {amount(assetsGain, "0 000 €")} par an sur le marché. Préparez un exemple précis pour {assets.length > 1 ? "chacun" : "le prouver"}.</>,
-        }
-      : {
-          title: "Justifiez votre chiffre par vos résultats",
-          text: <>Préparez deux résultats chiffrés de vos derniers postes. Ce sont eux qui font accepter le haut de la fourchette.</>,
-        },
+    {
+      title: "Ne donnez pas votre salaire actuel",
+      text: <>Si on vous le demande, répondez par votre prétention, soit {amount(report.range.max)} brut par an. Votre salaire passé ne fixe pas votre valeur sur le marché.</>,
+    },
   ];
   return (
     <ol className="sli-nego">

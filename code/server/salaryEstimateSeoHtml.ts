@@ -14,12 +14,12 @@ export function salaryEstimateInitialHtml(): string {
       <li>Votre place dans cette fourchette, selon vos responsabilités, vos compétences et vos employeurs.</li>
       <li>Les leviers pour viser le haut de la fourchette.</li>
     </ul>
-    <h2>Arrivez en entretien avec les bons chiffres</h2>
+    <h2>Prétentions salariales : comment négocier son salaire</h2>
     <p>Votre estimation vous donne trois conseils pour négocier votre salaire, calculés sur votre profil.</p>
     <ul>
-      <li>Le chiffre à annoncer. Le haut de votre fourchette, pour garder de la marge face au recruteur.</li>
+      <li>Le chiffre à annoncer. Vos prétentions salariales, dans le haut de votre fourchette, pour garder de la marge face au recruteur.</li>
       <li>Le fixe, puis le variable. Ce que votre métier paie habituellement en variable, et pourquoi obtenir le bon fixe d'abord.</li>
-      <li>Les atouts à mettre en avant. Ceux de votre parcours qui pèsent le plus, avec ce qu'ils valent en euros.</li>
+      <li>Votre salaire actuel. Pourquoi ne pas le donner en entretien, et quoi répondre à la place.</li>
     </ul>
     <h2>D'où viennent nos chiffres</h2>
     <p>Nous croisons uniquement des données publiques. L'IA lit votre parcours mais ne fixe aucun montant.</p>

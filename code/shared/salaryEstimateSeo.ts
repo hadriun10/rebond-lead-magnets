@@ -1,9 +1,9 @@
 /** Textes publics partagés : FAQ visible, HTML pour les robots et JSON-LD restent alignés. */
 export const SALARY_ESTIMATE_PATH = "/estimation-salaire";
 export const SALARY_ESTIMATE_CANONICAL = "https://rebond.pro/estimation-salaire";
-export const SALARY_ESTIMATE_TITLE = "Estimation de salaire gratuite : combien valez-vous ? | Rebond";
+export const SALARY_ESTIMATE_TITLE = "Simulateur de salaire gratuit sur les données Apec 2026 | Rebond";
 export const SALARY_ESTIMATE_DESCRIPTION =
-  "Estimez gratuitement votre salaire à partir de votre CV ou LinkedIn : fourchette brute selon métier, expérience et région, en moins d'une minute.";
+  "Simulateur de salaire gratuit : estimez votre salaire à partir de votre CV ou LinkedIn, selon métier, expérience et région, sur les données Apec 2026. En moins d'une minute.";
 
 export const SALARY_ESTIMATE_FAQS = [
   {
@@ -23,8 +23,24 @@ export const SALARY_ESTIMATE_FAQS = [
     answer: "Oui. À poste égal, les salaires sont environ 12 % plus élevés en Île-de-France et 5 % plus élevés dans les grandes métropoles régionales. L'estimation tient compte de votre localisation.",
   },
   {
-    question: "Comment négocier avec cette estimation ?",
-    answer: "Annoncez une prétention dans le haut de votre fourchette personnelle et appuyez-la sur les points forts relevés dans votre parcours. Les leviers proposés vous disent quoi mettre en avant pour viser plus haut.",
+    question: "Ce simulateur de salaire utilise-t-il les données de l'Apec ?",
+    answer: "Oui. Pour les métiers cadres, notre grille repose sur l'étude Apec 2026 « Les rémunérations des cadres dans 111 familles de métiers », menée auprès de 19 000 cadres en poste. Rebond n'est pas l'Apec. Nous appliquons ses chiffres publics à votre parcours.",
+  },
+  {
+    question: "Quel est le salaire d'un cadre débutant ?",
+    answer: "Il dépend surtout du métier. En région, la plupart des postes cadres débutent entre 33 000 et 45 000 € brut fixe par an, et environ 12 % de plus en Île-de-France. Le simulateur vous donne le chiffre pour votre métier et votre ville.",
+  },
+  {
+    question: "Quelles prétentions salariales annoncer ?",
+    answer: "Un montant brut annuel précis, pris dans le haut de votre fourchette, pour garder de la marge pendant la négociation. Si le poste comporte un variable, séparez le fixe et le variable. Votre estimation vous donne ce chiffre.",
+  },
+  {
+    question: "Comment négocier son salaire en entretien ?",
+    answer: "Annoncez votre chiffre en premier, dans le haut de votre fourchette. Négociez le fixe avant le variable ou les avantages. Ne donnez pas votre salaire actuel, qui ne reflète pas votre valeur sur le marché.",
+  },
+  {
+    question: "Comment demander une augmentation de salaire ?",
+    answer: "Arrivez avec le salaire du marché pour votre poste et votre expérience. Si vous êtes en dessous, l'écart chiffré est votre meilleur argument. Le simulateur vous donne ce repère en moins d'une minute.",
   },
   {
     question: "Mon CV est-il conservé ?",

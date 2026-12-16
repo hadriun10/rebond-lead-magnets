@@ -161,7 +161,7 @@ export default function OffersLeadResult({ onOpenLogin, onOpenRegister }: Public
   };
 
   return <div className="ofr-page">
-    <SEO title="Vos offres d'emploi" description="Les offres en ligne aujourd'hui qui correspondent à votre parcours." languageOverride="fr" noindex />
+    <SEO title="Vos offres d'emploi" description="Les offres en ligne aujourd'hui qui correspondent au poste que vous visez." languageOverride="fr" noindex />
     <style>{CSS}</style>
     <MarketingNavbar onOpenRegister={onOpenRegister} onOpenLogin={onOpenLogin} />
     {result ? <Results key={result.id} result={result} signedIn={Boolean(owner)} unlocking={unlocking} claimError={claimError}
@@ -208,8 +208,8 @@ function Results({ result, signedIn, unlocking, claimError, onRetryClaim, onUnlo
   const subtitle = counts.total === 0
     ? "Élargissez la distance ou essayez un intitulé proche."
     : counts.veryCompatible > 0
-      ? `Dont ${counts.veryCompatible} très compatible${counts.veryCompatible > 1 ? "s" : ""} avec votre parcours.`
-      : "Élargissez la distance pour trouver des offres plus proches de votre parcours.";
+      ? `Dont ${counts.veryCompatible} très compatible${counts.veryCompatible > 1 ? "s" : ""} avec votre recherche.`
+      : "Élargissez la distance pour voir plus d'offres.";
 
   // Poste, ville ou distance modifiés : nouvelle recherche, nouveaux résultats.
   const refine = async (input: { role: string; city: string; distance: Distance }) => {

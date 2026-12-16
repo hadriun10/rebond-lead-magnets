@@ -14,6 +14,7 @@ import {
   OFFERS_LEAD_VERY_COMPATIBLE,
   OFFERS_LEAD_VISIBLE,
   offersProfileSummary,
+  type OffersLeadLatest,
   type OffersLeadProfile,
   type OffersLeadSearch,
 } from "../shared/offersLead";
@@ -60,6 +61,16 @@ const SEARCH: OffersLeadSearch = { role: "Responsable marketing B2B", city: "Nan
 const searchProfiles = vi.fn(async (_first: string, _last: string) => PROFILES);
 const readProfile = vi.fn(async (_id: string) => PROFILE);
 const findOffers = vi.fn(async (_search: OffersLeadSearch) => offersFromJobs(JOBS, 300));
+const LATEST_OFFERS_SAMPLE: OffersLeadLatest = {
+  offers: [
+    { id: "11111111-1111-4111-8111-111111111111", title: "Comptable", company: "Fiducial", city: "Lyon", addedAt: "2026-12-16T05:00:00.000Z" },
+    { id: "22222222-2222-4222-8222-222222222222", title: "Chef de projet digital", company: "Groupe SEB", city: "Écully", addedAt: "2026-12-16T05:00:01.000Z" },
+  ],
+  addedCount: 214,
+  windowHours: 24,
+  generatedAt: "2026-12-16T06:00:00.000Z",
+};
+const latestOffers = vi.fn(async (): Promise<OffersLeadLatest> => LATEST_OFFERS_SAMPLE);
 let now = Date.now();
 let store = createMemoryOffersLeadStore(() => now);
 let quotas = memoryQuotaQuery();
@@ -90,6 +101,7 @@ beforeAll(async () => {
     searchProfiles: (first, last) => searchProfiles(first, last),
     readProfile: id => readProfile(id),
     findOffers: search => findOffers(search),
+    latestOffers: () => latestOffers(),
     userId: req => (req.headers["x-test-user"] as string | undefined) ?? null,
     ready: async () => {},
     clientKey: req => (req.headers["x-test-ip"] as string | undefined) ?? "127.0.0.1",
@@ -103,7 +115,8 @@ beforeEach(() => {
   now = Date.now();
   store = createMemoryOffersLeadStore(() => now);
   quotas = memoryQuotaQuery();
-  searchProfiles.mockClear(); readProfile.mockClear(); findOffers.mockClear();
+  searchProfiles.mockClear(); readProfile.mockClear(); findOffers.mockClear(); latestOffers.mockClear();
+  latestOffers.mockImplementation(async () => LATEST_OFFERS_SAMPLE);
 });
 afterAll(async () => { if (server) await new Promise<void>(resolve => server.close(() => resolve())); });
 
@@ -302,5 +315,53 @@ describe("classement des offres", () => {
       profilePicture: { url: "https://media.licdn.com/x.jpg" },
     }, "camille-martin");
     expect(summary).toEqual({ ...PROFILE, photo: "https://media.licdn.com/x.jpg", experiences: 2 });
+  });
+});
+
+describe("fil des dernières offres (/api/public/offers-lead/latest)", () => {
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  it("renvoie la forme attendue, sans champ superflu, avec un en-tête de cache public", async () => {
+    const response = await call("/api/public/offers-lead/latest");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("public, max-age=60");
+    const body = await response.json();
+    expect(body).toEqual(LATEST_OFFERS_SAMPLE);
+    expect(Object.keys(body).sort()).toEqual(["addedCount", "generatedAt", "offers", "windowHours"]);
+    for (const offer of body.offers) {
+      expect(Object.keys(offer).sort()).toEqual(["addedAt", "city", "company", "id", "title"]);
+    }
+  });
+
+  it("met en cache le fil en mémoire, puis le rafraîchit une fois la fenêtre dépassée", async () => {
+    try {
+      latestOffers.mockClear();
+      process.env.OFFERS_LEAD_LATEST_CACHE_MS = "1";
+      await sleep(15); // une éventuelle entrée laissée par un test précédent devient périmée
+      expect((await call("/api/public/offers-lead/latest")).status).toBe(200); // 1er appel : cache vide, vrai appel
+      process.env.OFFERS_LEAD_LATEST_CACHE_MS = "5000"; // fenêtre large : le second appel doit partager le cache
+      expect((await call("/api/public/offers-lead/latest")).status).toBe(200);
+      expect(latestOffers).toHaveBeenCalledTimes(1);
+      process.env.OFFERS_LEAD_LATEST_CACHE_MS = "1";
+      await sleep(15); // la fenêtre (1 ms) est maintenant dépassée
+      expect((await call("/api/public/offers-lead/latest")).status).toBe(200);
+      expect(latestOffers).toHaveBeenCalledTimes(2);
+    } finally { delete process.env.OFFERS_LEAD_LATEST_CACHE_MS; }
+  });
+
+  it("répond 503 si le fil est indisponible, sans jamais mettre l'échec en cache", async () => {
+    try {
+      process.env.OFFERS_LEAD_LATEST_CACHE_MS = "1";
+      await sleep(15); // périme une éventuelle entrée réussie laissée par le test précédent
+      latestOffers.mockRejectedValueOnce(new Error("pool indisponible"));
+      const failed = await call("/api/public/offers-lead/latest");
+      expect(failed.status).toBe(503);
+      expect(failed.headers.get("cache-control")).not.toBe("public, max-age=60");
+      expect(await failed.json()).toEqual({ error: expect.any(String) });
+      // L'échec n'est pas mis en cache : l'appel suivant retente aussitôt, et le fournisseur est de nouveau résolu.
+      const recovered = await call("/api/public/offers-lead/latest");
+      expect(recovered.status).toBe(200);
+      expect(await recovered.json()).toEqual(LATEST_OFFERS_SAMPLE);
+    } finally { delete process.env.OFFERS_LEAD_LATEST_CACHE_MS; }
   });
 });

@@ -45,14 +45,14 @@ export function OffersLeadReportPreview() {
       <div className="cvseo-outcomes-copy">
         <div className="cvseo-eyebrow">EXEMPLE DE RÉSULTATS</div>
         <h2 id="ofrp-title">Les offres les plus proches de vous en tête de liste</h2>
-        <p>Chaque offre affiche sa compatibilité avec votre parcours et ce qui colle au poste. Vous savez tout de suite où postuler en premier.</p>
+        <p>Chaque offre affiche sa compatibilité avec le poste que vous visez et ce qui colle à votre recherche. Vous savez tout de suite où postuler en premier.</p>
       </div>
       <figure className="ofrp-shot">
         <div className="ofrp-mock" role="img"
           aria-label={`Exemple de résultats. ${EXAMPLE_TOTAL} offres pour ${EXAMPLE_TARGET_ROLE} autour de ${EXAMPLE_CITY}, triées par compatibilité`}>
           <div className="ofrp-band" style={{ backgroundImage: `url(${heroBg})` }}>
             <b>{EXAMPLE_TOTAL} offres pour {EXAMPLE_TARGET_ROLE} autour de {EXAMPLE_CITY}</b>
-            <small>Dont {EXAMPLE_VERY_COMPATIBLE} très compatibles avec votre parcours.</small>
+            <small>Dont {EXAMPLE_VERY_COMPATIBLE} très compatibles avec votre recherche.</small>
           </div>
           <div className="ofrp-list">
             {EXAMPLE_OFFERS.map((offer) => <MiniOffer key={offer.id} offer={offer} />)}

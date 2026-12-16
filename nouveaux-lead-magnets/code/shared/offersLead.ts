@@ -63,6 +63,28 @@ export type OffersLeadOffer = {
 /** Offre verrouillée : seulement de quoi dessiner la carte floutée, jamais l'offre elle-même. */
 export type OffersLeadLockedOffer = { id: string; score: number };
 
+/** Offre du fil « en direct » de la landing (GET /api/public/offers-lead/latest). */
+export type OffersLeadLatestOffer = {
+  id: string;
+  title: string;
+  company: string;
+  /** Vide si l'offre n'a pas de lieu affichable. */
+  city: string;
+  /** Date d'ajout au pool (première collecte, `scraped_at`), ISO. */
+  addedAt: string;
+};
+
+/**
+ * Fil « en direct » de la landing : les offres ACTIVES les plus récemment ajoutées au pool
+ * (les plus récentes d'abord), et le nombre ajouté sur `windowHours` heures. Tout est réel.
+ */
+export type OffersLeadLatest = {
+  offers: OffersLeadLatestOffer[];
+  addedCount: number;
+  windowHours: number;
+  generatedAt: string;
+};
+
 export type OffersLeadCounts = {
   /** Offres en ligne qui correspondent au poste, dans le rayon choisi. */
   total: number;

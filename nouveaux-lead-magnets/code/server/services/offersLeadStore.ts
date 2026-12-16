@@ -3,6 +3,7 @@ import { getUserId } from "../auth/session";
 import { initializePublicLeadSchema } from "./publicLeadSchema";
 import { fetchProfile, searchProfiles } from "./linkedinLeadHarvest";
 import { findOffersForLead } from "./offersLeadSearch";
+import { fetchOffersLeadLatest } from "../lib/offersLeadLatest";
 import { offersProfileSummary, parseOffersSearch, type OffersLeadStored } from "../../shared/offersLead";
 import type { OffersLeadDeps, OffersLeadStore } from "../routes/offersLeadRoutes";
 
@@ -118,6 +119,7 @@ export function offersLeadDependencies(): OffersLeadDeps {
     searchProfiles,
     readProfile: async publicIdentifier => offersProfileSummary(await fetchProfile(publicIdentifier), publicIdentifier),
     findOffers: findOffersForLead,
+    latestOffers: fetchOffersLeadLatest,
     userId: req => (req.isAuthenticated?.() ? getUserId(req) : null) ?? null,
     ready: initializeOffersLeadSchema,
   };

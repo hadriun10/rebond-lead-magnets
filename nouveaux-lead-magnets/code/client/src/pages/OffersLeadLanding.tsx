@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, Loader2, Search, UserRound } from "lucide-react";
 import SEO from "@/components/SEO";
@@ -11,7 +11,7 @@ import "@/components/CvLeadSeoSections.css";
 import type { PublicActions } from "@/lib/publicRoutes";
 import { GOOGLE_ALL_REVIEWS_URL, getPublicGoogleReviewSummary, PUBLIC_GOOGLE_REVIEWS } from "@shared/googleReviews";
 import { capture } from "@/lib/posthog";
-import { LIVE_ADDED, LIVE_FEED, LIVE_FEED_SIZE, LIVE_TOTAL_FALLBACK } from "@/lib/offersLeadFixtures";
+import { LIVE_TOTAL_FALLBACK } from "@/lib/offersLeadFixtures";
 import {
   newOffersLeadId,
   OffersLeadRequestError,
@@ -27,6 +27,8 @@ import {
   OFFERS_LEAD_LOADING_PATH,
   offersResultPath,
   type OffersLeadDistance as Distance,
+  type OffersLeadLatest,
+  type OffersLeadLatestOffer,
   type OffersLeadProfile,
 } from "@shared/offersLead";
 
@@ -35,7 +37,8 @@ import {
  * LinkedIn → lecture du parcours → confirmation du poste, de la ville et de la distance → résultats.
  * Tout est réel (routes /api/public/offers-lead/*) : recherche par nom, lecture du profil, puis offres
  * du pool de Rebond calculées par le serveur pendant la page de chargement.
- * Le compteur part du vrai nombre d'offres en ligne (job-pool-stats) ; le fil qui défile dessous est décoratif.
+ * Le compteur part du vrai nombre d'offres en ligne (job-pool-stats) ; le fil qui défile dessous
+ * montre les vraies dernières offres ajoutées au pool (GET /api/public/offers-lead/latest).
  */
 
 type Step = "find" | "loading" | "confirm";
@@ -46,14 +49,13 @@ const HERO_CHECKS = ["Gratuit", "Offres en ligne aujourd'hui", "Triées par comp
 const STEPS = [
   { title: "On lit votre parcours", text: "Votre nom ou le lien de votre profil LinkedIn suffit. Rebond lit vos expériences sans mot de passe ni CV." },
   { title: "On détermine le type d'offre qui vous correspond", text: "Rebond en déduit le poste que vous visez et votre ville. Vous corrigez ce qui ne colle pas." },
-  { title: "On vous trouve toutes les offres qui correspondent à votre profil, classées par compatibilité", text: "Les offres en ligne aujourd'hui arrivent de la plus à la moins proche de votre parcours." },
+  { title: "On vous trouve toutes les offres qui correspondent à votre profil, classées par compatibilité", text: "Les offres en ligne aujourd'hui arrivent de la plus à la moins proche du poste que vous visez." },
 ];
 const GAINS = [
-  { title: "Les offres du jour", text: "Vous voyez les offres ouvertes aujourd'hui, de la plus à la moins compatible avec votre parcours." },
-  { title: "La raison de chaque score", text: "Chaque offre vous dit ce qui, dans votre parcours, colle au poste." },
+  { title: "Les offres du jour", text: "Vous voyez les offres ouvertes aujourd'hui, de la plus à la moins compatible avec le poste que vous visez." },
+  { title: "La raison de chaque score", text: "Vous savez pour chaque offre si l'intitulé, le lieu et le contrat collent à votre recherche." },
   { title: "Le rayon qui vous convient", text: "Vous réglez la distance autour de votre ville, de 10 à 50 km." },
   { title: "Un CV taillé pour l'offre", text: "Rebond réécrit votre CV pour l'offre qui vous plaît, avec ses mots-clés." },
-  { title: "Une alerte à chaque nouvelle offre", text: "Rebond vous prévient dès que de nouvelles offres pour vous arrivent." },
 ];
 /** Avis Google réels (liste statique de shared/googleReviews), choisis parce qu'ils parlent de la recherche d'emploi. */
 const REVIEW_IDS = ["liza-g-20261014", "olivier-s-20261103", "bastien-c-20261013"];
@@ -70,7 +72,7 @@ const FAQS = [
   { question: "Est-ce gratuit ?", answer: "Oui. La recherche et vos premières offres s'affichent sans compte. Le compte gratuit, sans carte bancaire, débloque toutes les autres." },
   { question: "Que fait Rebond de mon profil LinkedIn ?", answer: "Vous nous transmettez votre profil LinkedIn sans mot de passe, et Rebond lit uniquement ce qu'il affiche publiquement. Il en déduit le poste visé et votre ville, que vous corrigez avant la recherche, et ne publie rien sur votre compte." },
   { question: "D'où viennent les offres ?", answer: "Elles viennent de France Travail, de l'APEC, d'Adzuna et des pages carrières des entreprises. Rebond les met à jour chaque jour et retire les doublons." },
-  { question: "Pourquoi créer un compte ?", answer: "Le compte débloque toutes vos offres compatibles et garde votre recherche. Il vous prévient aussi quand de nouvelles offres arrivent et adapte votre CV à celle qui vous plaît." },
+  { question: "Pourquoi créer un compte ?", answer: "Le compte débloque toutes vos offres compatibles et garde votre recherche. Il adapte aussi votre CV à l'offre qui vous plaît." },
 ];
 /**
  * Lecture du profil : les deux premières lignes passent à « fait » à ces moments, la dernière quand le profil est lu.
@@ -122,7 +124,7 @@ export default function OffersLeadLanding({ onOpenLogin, onOpenRegister }: Publi
     <div className="olp-page">
       <SEO
         title="Les offres d'emploi qui correspondent à votre parcours"
-        description="Transmettez-nous votre profil LinkedIn. Rebond lit votre parcours et vous montre les offres en ligne aujourd'hui qui y correspondent, de la plus à la moins compatible."
+        description="Transmettez-nous votre profil LinkedIn. Rebond en déduit le poste que vous visez et vous montre les offres en ligne aujourd'hui autour de chez vous, de la plus à la moins compatible."
         languageOverride="fr"
         noindex
       />
@@ -235,7 +237,7 @@ export default function OffersLeadLanding({ onOpenLogin, onOpenRegister }: Publi
         dense
         title={"Quelles offres d'emploi actuellement en ligne correspondent à votre parcours\u00a0?"}
         titleTestId="title-offers-lead"
-        subtitle="Transmettez-nous votre profil LinkedIn. On lit votre parcours et on vous montre les offres ouvertes aujourd'hui qui y correspondent vraiment."
+        subtitle="Transmettez-nous votre profil LinkedIn. On en déduit le poste que vous visez et on vous montre les offres ouvertes aujourd'hui autour de chez vous."
       />
       <main id="main-content">
         <div className="olp-main">
@@ -591,18 +593,44 @@ function ProfileCard() {
   );
 }
 
-type FeedItem = { key: number; title: string; place: string };
+type FeedItem = { key: string; title: string; place: string; href: string };
+
+/** Cartes visibles dans le fil à la fois (purement visuel, pas une donnée). */
+const LIVE_FEED_VISIBLE = 3;
+/** 60-120 s : assez espacé pour un fil « en direct », sans solliciter le serveur à chaque rendu. */
+const LIVE_FEED_REFETCH_MS = 90_000;
+
+function addedWindowLabel(hours: number): string {
+  if (hours === 24) return "ces dernières 24 h";
+  if (hours === 1) return "cette dernière heure";
+  if (hours > 0 && hours % 24 === 0) return `ces ${hours / 24} derniers jours`;
+  return `ces dernières ${hours} h`;
+}
+
+function feedItem(offer: OffersLeadLatestOffer, ordinal: number): FeedItem {
+  return {
+    key: `${offer.id}-${ordinal}`,
+    title: offer.title,
+    place: offer.city ? `${offer.company} · ${offer.city}` : offer.company,
+    href: `/emploi/o/${encodeURIComponent(offer.id)}`,
+  };
+}
 
 /**
- * Carte de droite : le vrai nombre d'offres en ligne, qui monte depuis zéro à l'arrivée,
- * puis un fil simulé des dernières offres ajoutées (chaque nouvelle offre ajoute 1 au compteur).
+ * Carte de droite : le vrai nombre d'offres en ligne, qui monte depuis zéro à l'arrivée, puis les
+ * vraies dernières offres ajoutées au pool (GET /api/public/offers-lead/latest). Les cartes déjà
+ * reçues apparaissent une à une puis défilent en boucle sur elles-mêmes — jamais d'offre inventée.
+ * Si la requête échoue, le fil et le nombre d'ajouts restent masqués (le compteur garde son repli).
  */
 function LiveOffers({ baseTotal }: { baseTotal: number | null }) {
-  const nextIndex = useRef(LIVE_FEED_SIZE);
   const [shown, setShown] = useState<number | null>(null);
-  const [added, setAdded] = useState(LIVE_ADDED);
-  const [feed, setFeed] = useState<FeedItem[]>(() =>
-    LIVE_FEED.slice(0, LIVE_FEED_SIZE).map(([title, place], key) => ({ key, title, place })).reverse());
+  const { data: latest, isError: latestError } = useQuery<OffersLeadLatest>({
+    queryKey: ["/api/public/offers-lead/latest"],
+    staleTime: 60_000,
+    refetchInterval: LIVE_FEED_REFETCH_MS,
+  });
+  const [feed, setFeed] = useState<FeedItem[]>([]);
+  const seenOffersKey = useRef<string | null>(null);
 
   useEffect(() => {
     if (baseTotal === null) return;
@@ -618,36 +646,49 @@ function LiveOffers({ baseTotal }: { baseTotal: number | null }) {
     return () => cancelAnimationFrame(frame);
   }, [baseTotal]);
 
+  const offers = latest?.offers ?? [];
+  const offersKey = offers.map((offer) => offer.id).join(",");
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    if (!offersKey || offersKey === seenOffersKey.current) return;
+    seenOffersKey.current = offersKey;
+    // Les offres les plus récentes s'affichent tout de suite ; le fil fait ensuite défiler les suivantes.
+    setFeed(offers.slice(0, LIVE_FEED_VISIBLE).map((offer, index) => feedItem(offer, index)));
+    if (prefersReducedMotion() || offers.length <= LIVE_FEED_VISIBLE) return;
     let timer = 0;
-    const tick = () => {
-      const index = nextIndex.current++;
-      const [title, place] = LIVE_FEED[index % LIVE_FEED.length];
-      setAdded((value) => value + 1);
-      setFeed((items) => [{ key: index, title, place }, ...items].slice(0, LIVE_FEED_SIZE));
-      timer = window.setTimeout(tick, 2200 + Math.random() * 600);
+    let ordinal = LIVE_FEED_VISIBLE;
+    const reveal = () => {
+      const offer = offers[ordinal % offers.length];
+      setFeed((items) => [feedItem(offer, ordinal), ...items].slice(0, LIVE_FEED_VISIBLE));
+      ordinal += 1;
+      timer = window.setTimeout(reveal, 2200 + Math.random() * 600);
     };
-    timer = window.setTimeout(tick, 2500);
+    timer = window.setTimeout(reveal, 2500);
     return () => window.clearTimeout(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offersKey]);
 
-  // Tant que le chiffre charge, la place est gardée (texte invisible) pour que la carte ne saute pas.
-  const total = shown === null ? null : shown + added - LIVE_ADDED;
   return (
     <aside className="olp-card olp-live" aria-label="Offres en ligne sur Rebond">
       <div className="olp-count">
-        <strong style={total === null ? { visibility: "hidden" } : undefined} data-testid="offers-lead-live-total">
-          {formatCount(total ?? LIVE_TOTAL_FALLBACK)}
+        <strong style={shown === null ? { visibility: "hidden" } : undefined} data-testid="offers-lead-live-total">
+          {formatCount(shown ?? LIVE_TOTAL_FALLBACK)}
         </strong>
         <span>offres en ligne sur Rebond en ce moment</span>
-        <small><b>{added}</b> ajoutées ces 10 dernières minutes</small>
+        {latest && !latestError && (
+          <small><b>{formatCount(latest.addedCount)}</b> ajoutées {addedWindowLabel(latest.windowHours)}</small>
+        )}
       </div>
-      <ul className="olp-feed" aria-live="off">
-        {feed.map((item) => (
-          <li key={item.key}><div><b>{item.title}</b><span>{item.place}</span></div><em>+1 offre</em></li>
-        ))}
-      </ul>
+      {latest && !latestError && feed.length > 0 && (
+        <ul className="olp-feed" aria-live="off">
+          {feed.map((item) => (
+            <li key={item.key}>
+              <Link href={item.href} style={{ display: "contents" }}>
+                <div><b>{item.title}</b><span>{item.place}</span></div><em>+1 offre</em>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </aside>
   );
 }

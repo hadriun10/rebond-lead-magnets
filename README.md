@@ -26,7 +26,8 @@ d'abord** : ce paquet a été fusionné et testé avec elle.
   appliquer ces morceaux à la main plutôt que d'écraser le fichier.
 - **`nouveaux-fichiers.txt`** et **`fichiers-modifies.txt`** : les deux listes.
 - **`captures/`** : le rendu attendu en visiteur, en 1440 px et en 390 px (accueil, premier écran du
-  questionnaire, résultat verrouillé). Les chiffres affichés viennent des bancs d'essai locaux.
+  questionnaire, résultat verrouillé, et résultat débloqué pour Partir ou rester et Offres). Les chiffres
+  affichés viennent des bancs d'essai locaux.
 
 Point de départ : `main` au commit **`afb51e41`** (« corection git sync », 11/12/2026).
 
@@ -178,6 +179,11 @@ sans l'accord d'Hadrien.**
   dans `server/lib/publicLeadProfileSearch.ts` (mêmes clés de quota qu'avant pour Partir ou rester).
   Cette recherche n'a pas pu être essayée sur la vraie base avant livraison : la tester en premier sur la
   base de développement, avec plusieurs postes et villes, avant toute mise en ligne.
+- **Offres, fil des offres récentes** (sous le compteur de la landing) : `GET /api/public/offers-lead/latest`
+  renvoie les 12 dernières offres actives ajoutées au pool (`scraped_at`) et le nombre d'offres ajoutées ces
+  dernières 24 h (le pool est synchronisé par lots quotidiens, d'où cette fenêtre). Requête appuyée sur l'index
+  existant `gjp_active_fr_scraped_at_idx`, cache 60 s. Aucun index à créer. Vérifier avec `EXPLAIN` sur la base
+  de développement que cet index est bien utilisé.
 - **Liens vers les masterclasses** : le diagnostic et OCEAN pointent vers des pages précises du CMS
   (`/app/learn/<masterclass>/<module>/<page>`), listées dans `shared/diagnosticLeadContent.ts` et
   `client/src/lib/oceanPresentation.ts`. Un slug contient volontairement un caractère cyrillique (commenté
@@ -201,7 +207,7 @@ sans l'accord d'Hadrien.**
 | `npm run test:ocean-lead` | 25 |
 | `npm run test:diagnostic-lead` | 37 |
 | `npm run test:leave-lead` | 11 |
-| `npm run test:offers-lead` | 18 |
+| `npm run test:offers-lead` | 21 |
 
 Aucun n'a besoin de base ni d'IA (stockage en mémoire). Lancer aussi `npx tsc --noEmit`,
 `tests/publicRoutes.test.tsx` et `tests/serverPublicPages.test.ts`.

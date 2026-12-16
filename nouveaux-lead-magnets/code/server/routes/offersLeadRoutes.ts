@@ -15,6 +15,7 @@ import {
   parseOffersProfile,
   parseOffersSearch,
   type OffersLeadCounts,
+  type OffersLeadLatest,
   type OffersLeadOffer,
   type OffersLeadProfile,
   type OffersLeadResult,
@@ -61,6 +62,8 @@ export interface OffersLeadDeps {
   readProfile(publicIdentifier: string): Promise<OffersLeadProfile>;
   /** Offres en ligne correspondant au poste, dans le rayon choisi, triées par compatibilité. */
   findOffers(search: OffersLeadSearch): Promise<{ offers: OffersLeadOffer[]; counts: OffersLeadCounts }>;
+  /** Fil « en direct » de la landing : les offres récemment ajoutées au pool (server/lib/offersLeadLatest.ts en production). */
+  latestOffers(): Promise<OffersLeadLatest>;
   userId(req: Request): string | null;
   /** Prépare les tables (création idempotente) avant la première requête. */
   ready(): Promise<void>;
@@ -107,10 +110,36 @@ export function registerOffersLeadRoutes(app: Express, deps: OffersLeadDeps) {
     if (/^\/(?:chargement|resultat)(?:\/|$)/.test(req.path)) res.setHeader("Cache-Control", "no-store");
     next();
   });
-  app.use(["/api/public/offers-lead", "/api/offers-lead"], (_req, res, next) => {
+  // /latest est public et sans donnée personnelle : elle garde son propre Cache-Control (plus bas).
+  app.use(["/api/public/offers-lead", "/api/offers-lead"], (req, res, next) => {
+    if (req.path === "/latest") return next();
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Vary", "Cookie");
     next();
+  });
+
+  // Fil « en direct » de la landing (LiveOffers) : les offres récemment ajoutées au pool, en
+  // mémoire ~60 s pour éviter une requête par visite — jamais de donnée personnelle ni de quota.
+  let latestCache: { value: OffersLeadLatest; at: number } | null = null;
+  let latestInFlight: Promise<OffersLeadLatest> | undefined;
+  async function cachedLatestOffers(): Promise<OffersLeadLatest> {
+    const ttlMs = configuredLimit("OFFERS_LEAD_LATEST_CACHE_MS", 60_000);
+    const now = Date.now();
+    if (latestCache && now - latestCache.at < ttlMs) return latestCache.value;
+    latestInFlight ??= deps.latestOffers()
+      .then(value => { latestCache = { value, at: Date.now() }; return value; })
+      .finally(() => { latestInFlight = undefined; });
+    return latestInFlight;
+  }
+  app.get("/api/public/offers-lead/latest", async (_req, res) => {
+    try {
+      const latest = await cachedLatestOffers();
+      res.setHeader("Cache-Control", "public, max-age=60");
+      res.json(latest);
+    } catch {
+      console.error("[Offers Lead] latest offers unavailable");
+      res.status(503).json({ error: "Le fil des dernières offres est momentanément indisponible." });
+    }
   });
 
   app.post("/api/public/offers-lead/search", profileSearch.searchHandler((firstName, lastName) => deps.searchProfiles(firstName, lastName)));

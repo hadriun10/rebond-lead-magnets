@@ -34,6 +34,7 @@ client/src/pages/OffersLeadLoading.tsx
 client/src/pages/OffersLeadResult.tsx
 server/diagnosticLeadSeoHtml.ts
 server/lib/linkedinPublicIdentifier.ts
+server/lib/offersLeadLatest.ts
 server/lib/offersLeadRanking.ts
 server/lib/publicLeadProfileSearch.ts
 server/oceanTestSeoHtml.ts

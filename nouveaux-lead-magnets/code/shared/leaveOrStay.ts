@@ -436,8 +436,8 @@ function buildReasoning(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline
     if (step === "urgency") {
       const answer = scaleAnswer(q(a, 17));
       paragraphs.push(decisive(step)
-        ? [{ b: "Votre travail vous abîme." }, ` Vous avez répondu « ${answer} » à « mon travail abîme ma santé ou mon moral ». Votre santé passe avant le reste de ce diagnostic.`]
-        : [{ b: "Votre travail ne vous abîme pas." }, ` À « mon travail abîme ma santé ou mon moral », vous avez répondu « ${answer} ». Rien ne vous oblige donc à partir vite. Vous pouvez prendre le temps de bien décider.`]);
+        ? [{ b: "Votre travail a l'air de vous peser." }, ` Vous avez répondu « ${answer} » à « mon travail abîme ma santé ou mon moral ». Votre santé passe avant le reste de ce diagnostic.`]
+        : [{ b: "Votre travail ne semble pas peser sur votre santé." }, ` À « mon travail abîme ma santé ou mon moral », vous avez répondu « ${answer} ». Rien ne vous oblige donc à décider vite. Vous pouvez prendre le temps de bien décider.`]);
     }
     if (step === "gaps") {
       if (decisive(step)) {
@@ -714,7 +714,7 @@ function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: str
         paragraphs: [
           "Une fois la pression retombée, refaites ce diagnostic. Vos réponses seront plus justes, et le verdict aussi.",
           "Si vous avez besoin d'une pause, ce temps vous appartient. Ne cherchez pas un nouveau poste dans l'urgence, au risque de retrouver la même situation.",
-          "Si votre santé tient mais que rien ne change au travail, préparez votre départ sans précipitation. Un départ préparé vous laisse choisir votre prochain poste.",
+          "Si vous allez mieux mais que rien ne change au travail, regardez ce qui se fait ailleurs, sans précipitation. Vous pourrez choisir la suite à votre rythme.",
         ],
       };
     case "stay":

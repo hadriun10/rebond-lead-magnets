@@ -18,7 +18,7 @@ export const LEAVE_TUTORIAL_STEPS = [
   },
   {
     title: "On compare, et on vous donne votre verdict",
-    text: "L'écart montre ce qui vous manque. Vous savez s'il vaut mieux rester, négocier ou partir, et quoi faire dès cette semaine.",
+    text: "L'écart montre ce qui vous manque. Vous savez s'il vaut mieux rester, négocier ou regarder ailleurs, et quoi faire dès cette semaine.",
   },
 ] as const;
 
@@ -88,7 +88,7 @@ function GapDemo() {
 /** Étape 3 : rester, négocier ou partir, puis le verdict qui s'affiche. */
 function VerdictDemo() {
   const tick = useTicker(7, 600);
-  const options = ["Rester", "Négocier", "Partir"];
+  const options = ["Rester", "Négocier", "Regarder ailleurs"];
   const settled = tick >= 4;
   return <div className="lli-card lli-verdict" aria-hidden="true">
     <div className="lli-choices">

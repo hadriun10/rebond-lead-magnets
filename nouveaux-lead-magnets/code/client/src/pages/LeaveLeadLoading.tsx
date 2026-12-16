@@ -20,7 +20,7 @@ const PHASES = [
 const TIPS = [
   "Ne décidez pas à chaud. Laissez passer quelques jours après une mauvaise semaine avant de trancher.",
   "Préparez votre entretien d'évolution avec des demandes précises. Un poste, un salaire, une date.",
-  "Cherchez avant de démissionner. Vous négociez mieux quand une autre piste vous attend déjà.",
+  "Regardez ailleurs avant de décider. Vous négociez mieux quand une autre piste vous attend déjà.",
   "Notez ce qui vous pèse et depuis quand. Un malaise qui dure depuis des mois ne se règle pas comme une mauvaise passe.",
   "Avant de changer de métier, parlez à deux ou trois personnes qui l'exercent déjà.",
 ];

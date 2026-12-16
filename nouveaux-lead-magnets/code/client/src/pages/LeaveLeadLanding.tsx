@@ -55,11 +55,11 @@ const GAINS = [
 
 /** Du plus urgent au plus ambitieux. Chaque verdict avec la situation qui y mène. */
 const VERDICT_AUDIENCES: { verdict: Verdict; forWhom: string }[] = [
-  { verdict: "protect", forWhom: "Pour vous si votre travail abîme votre santé ou votre moral." },
+  { verdict: "protect", forWhom: "Pour vous si votre travail pèse sur votre santé ou votre moral." },
   { verdict: "stay", forWhom: "Pour vous si votre poste vous apporte déjà ce qui compte le plus." },
   { verdict: "negotiate", forWhom: "Pour vous si ce qui vous manque peut se régler avec votre manager." },
   { verdict: "wait", forWhom: "Pour vous si vous visez le poste au-dessus sans expérience d'encadrement." },
-  { verdict: "step-up", forWhom: "Pour vous si votre profil est prêt pour le poste au-dessus et que votre entreprise ne vous l'offre pas." },
+  { verdict: "step-up", forWhom: "Pour vous si vous semblez prêt pour une évolution de carrière et que votre entreprise ne vous la propose pas." },
   { verdict: "leave", forWhom: "Pour vous si ce qui vous manque dépend de votre entreprise et qu'elle ne changera pas." },
   { verdict: "change-job", forWhom: "Pour vous si c'est le métier lui-même qui ne vous convient plus." },
 ];
@@ -131,12 +131,12 @@ export default function LeaveLeadLanding({ onOpenLogin, onOpenRegister }: { onOp
 
   return <div className="llp-page">
     <SEO title="Est-ce le bon moment pour quitter votre entreprise ? | Rebond"
-      description="Diagnostic gratuit en 5 minutes. Comparez ce qui compte pour vous avec ce que votre poste vous apporte, et sachez s'il vaut mieux rester, négocier ou partir."
+      description="Diagnostic gratuit en 5 minutes. Comparez ce qui compte pour vous avec ce que votre poste vous apporte, et sachez s'il vaut mieux rester, négocier ou regarder ailleurs."
       canonical="https://rebond.pro/partir-ou-rester" schema={FAQ_SCHEMA} />
     <MarketingNavbar onOpenRegister={onOpenRegister} onOpenLogin={onOpenLogin} />
     <MarketingPageHero maxWidth={1200} dense eyebrow="Diagnostic gratuit"
       title="Est-ce le bon moment pour quitter votre entreprise ?" titleTestId="title-leave-lead"
-      subtitle="Comparez ce qui compte pour vous avec ce que votre poste vous apporte. Vous saurez s'il vaut mieux rester, négocier ou partir." />
+      subtitle="Comparez ce qui compte pour vous avec ce que votre poste vous apporte. Vous saurez s'il vaut mieux rester, négocier ou regarder ailleurs." />
     <main id="main-content">
       <div className="llp-top">
         <div className="llp-hero">

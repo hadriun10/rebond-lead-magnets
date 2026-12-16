@@ -332,12 +332,12 @@ export interface LeaveOrStayReport {
 }
 
 export const VERDICT_NAMES: Record<Verdict, string> = {
-  protect: "Protégez-vous d'abord",
+  protect: "Prenez soin de vous en premier",
   stay: "Restez, votre poste vous va",
-  "change-job": "Changez de métier, pas que de boîte",
+  "change-job": "Explorez un autre métier",
   negotiate: "Restez et négociez, avec une date limite",
-  leave: "Partez pour le même métier, ailleurs",
-  "step-up": "Partez pour le poste au-dessus",
+  leave: "Regardez ce qui se fait ailleurs",
+  "step-up": "Visez une évolution de carrière",
   wait: "Attendez, préparez le cran au-dessus",
 };
 
@@ -510,7 +510,7 @@ function buildReasoning(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline
     }
     if (step === "market") {
       paragraphs.push(a.linkedin
-        ? [{ b: "Le marché vous suit." }, ` Avec vos ${SIMULATED_LINKEDIN_YEARS} ans d'expérience, votre profil a ce que demandent les offres du poste au-dessus du vôtre.`]
+        ? [{ b: "Le marché vous suit." }, ` Avec vos ${SIMULATED_LINKEDIN_YEARS} ans d'expérience, votre expérience correspond à ce que demandent les offres du poste au-dessus du vôtre.`]
         : [{ b: "Le marché ne vous suit pas encore." }, " Sans votre profil LinkedIn, on ne peut pas vérifier que vous avez ce que demandent les offres du poste au-dessus. Ces offres demandent souvent une expérience d'encadrement, qu'il vaut mieux acquérir avant de partir."]);
     }
   }
@@ -533,9 +533,9 @@ function conclusion(d: LeaveOrStayDiagnosis, deadline: string): Rich {
       return [{ b: "Partir maintenant serait prendre un risque inutile." }, ` Vous quitteriez ${kept} pour un problème qui a peut-être une solution sur place. Demandez d'abord, avec une date limite. Si rien ne bouge au ${deadline}, vous saurez que la porte est fermée.`];
     }
     case "leave":
-      return [{ b: "Rester en espérant que ça change vous userait." }, ` Ce qui vous manque dépend de votre entreprise, et elle ne changera pas pour vous. Commencez à chercher dès maintenant, et faites le point le ${deadline}.`];
+      return [{ b: "Rester en espérant que ça change vous userait." }, ` Ce qui vous manque dépend de votre entreprise, et elle ne changera sans doute pas pour vous. Regardez dès maintenant ce qui se fait ailleurs, et faites le point le ${deadline}.`];
     case "step-up":
-      return [{ b: "Attendre une promotion qui ne vient pas vous ferait perdre du temps." }, ` Votre profil est prêt aujourd'hui, et votre entreprise ne vous offre pas cette évolution. Lancez vos candidatures et faites le point le ${deadline}.`];
+      return [{ b: "Attendre une promotion qui ne vient pas vous ferait perdre du temps." }, ` Vous semblez prêt pour une évolution de carrière, et votre entreprise ne vous la propose pas aujourd'hui. Regardez ce qui se fait ailleurs et faites le point le ${deadline}.`];
     case "wait":
       return [{ b: "Partir maintenant vous ferait viser trop tôt." }, ` Sans expérience d'encadrement, vous risquez de retrouver le même poste ailleurs. Profitez de votre poste actuel pour l'acquérir, et refaites ce diagnostic le ${deadline}.`];
   }
@@ -543,15 +543,15 @@ function conclusion(d: LeaveOrStayDiagnosis, deadline: string): Rich {
 
 function headline(d: LeaveOrStayDiagnosis) {
   switch (d.verdict) {
-    case "protect": return "On vous conseille de quitter votre poste dès que possible, et d'en parler à votre médecin cette semaine.";
+    case "protect": return "On vous conseille de prendre soin de vous en premier, et d'en parler à votre médecin. Le reste pourra se décider ensuite.";
     case "stay": return "On vous conseille de rester dans votre entreprise, car votre poste vous apporte ce qui compte pour vous.";
-    case "change-job": return "On vous conseille de changer de métier, pas seulement d'entreprise, et de commencer par trouver lequel avec le test RIASEC.";
+    case "change-job": return "On vous conseille de regarder vers un autre métier, et de commencer par trouver lequel avec le test RIASEC.";
     case "negotiate": return `On vous conseille de rester dans votre entreprise, et de demander à votre manager ${joinFr(asks(d).map(value => value.ask))}.`;
     case "leave": {
       const where = d.gaps.slice(0, 2).map(key => LEAVE_OR_STAY_VALUES[key].where.text);
-      return `On vous conseille de quitter votre entreprise pour le même métier, dans une entreprise où ${joinFr(where)} ${plural(where.length, "vous convient", "vous conviennent")} mieux.`;
+      return `On vous conseille de regarder ce qui se fait ailleurs pour votre métier. Dans une entreprise où ${joinFr(where)} ${plural(where.length, "vous convient", "vous conviennent")} mieux, vous évolueriez sans doute plus vite.`;
     }
-    case "step-up": return "On vous conseille de quitter votre entreprise pour le poste au-dessus du vôtre. Votre profil est prêt.";
+    case "step-up": return "Vous semblez prêt pour une évolution de carrière. On vous conseille de regarder aussi ce que proposent d'autres entreprises, l'évolution y est souvent plus rapide.";
     case "wait": return "On vous conseille de rester encore 1 à 2 ans, le temps d'acquérir l'expérience d'encadrement qui vous manque pour le poste au-dessus.";
   }
 }
@@ -561,7 +561,7 @@ function summary(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: strin
   const strengths = nouns(d.strengths);
   switch (d.verdict) {
     case "protect":
-      return "Votre travail abîme votre santé ou votre moral. Avant toute question de carrière, il faut que ça s'arrête. Votre médecin peut vous aider à souffler, et le reste se décidera ensuite.";
+      return "Votre travail pèse sur votre santé ou votre moral. Avant toute question de carrière, c'est votre priorité. Votre médecin peut vous aider à souffler, et le reste se décidera ensuite.";
     case "stay":
       return `Votre poste vous apporte ce qui compte le plus pour vous. Si un malaise persiste, il vient d'ailleurs, ou il passera. Gardez ce que vous avez, et refaites le point le ${deadline}.`;
     case "change-job":
@@ -571,7 +571,7 @@ function summary(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: strin
         ? strengths.length ? `Vous aimez votre métier. ${cap(joinFr(strengths))} ${plural(strengths.length, "vous convient", "vous conviennent")}. ` : "Vous aimez votre métier. "
         : strengths.length ? `${cap(joinFr(strengths))} ${plural(strengths.length, "vous convient", "vous conviennent")}. ` : "";
       const count = Math.min(2, d.gaps.length);
-      const after = a.linkedin ? "votre profil est prêt pour le poste au-dessus, ailleurs" : "il sera temps de chercher ailleurs";
+      const after = a.linkedin ? "regardez le poste au-dessus dans d'autres entreprises" : "regardez ce qui se fait ailleurs";
       return `${likes}Ce qui vous pèse, c'est ${joinFr(d.gaps.slice(0, 2).map(key => LEAVE_OR_STAY_VALUES[key].pain))}. ${COUNT_WORDS[count]} ${plural(count, "chose", "choses")} que votre manager peut changer, et vous pensez qu'il le peut. Donnez-lui jusqu'au ${deadline}. Sans réponse concrète, ${after}.`;
     }
     case "leave": {
@@ -579,7 +579,7 @@ function summary(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: strin
       return `Ce qui vous pèse, c'est ${pains}. Le même métier, dans une entreprise où ${joinFr(where)} ${plural(where.length, "vous convient", "vous conviennent")} mieux, vous rendra ce qui vous manque.`;
     }
     case "step-up":
-      return "Vous avez envie de monter, et votre profil a ce que demandent les offres du poste au-dessus. Votre entreprise ne vous offrira pas cette évolution de sitôt. Cherchez-la ailleurs.";
+      return "Vous avez envie de monter, et votre expérience correspond à ce que demandent les offres du poste au-dessus. Votre entreprise ne semble pas vous proposer cette évolution pour l'instant. D'autres entreprises le feront peut-être plus vite.";
     case "wait":
       return "Vous avez envie de monter, mais votre entreprise ne vous offrira pas cette évolution de sitôt. Avant de la chercher ailleurs, prenez le temps d'acquérir l'expérience d'encadrement que demandent les offres du poste au-dessus.";
   }
@@ -612,7 +612,7 @@ function actions(d: LeaveOrStayDiagnosis, deadline: string): LeaveOrStayReport["
       };
     case "change-job":
       return {
-        intro: "Avant de quitter quoi que ce soit, trouvez vers quel métier aller. Un changement de métier réussi se prépare depuis votre poste actuel.",
+        intro: "Avant de changer quoi que ce soit, trouvez vers quel métier aller. Un changement de métier réussi se prépare depuis votre poste actuel.",
         steps: [
           { title: "Cette semaine", text: "Passez le test RIASEC pour repérer les métiers qui correspondent à vos intérêts." },
           { title: "Ce mois-ci", text: `Parlez à deux personnes qui exercent le métier qui vous attire, pour vérifier qu'il vous apporte ${joinFr(nouns(d.gaps.slice(0, 2)))}.` },
@@ -626,7 +626,7 @@ function actions(d: LeaveOrStayDiagnosis, deadline: string): LeaveOrStayReport["
       const count = wanted.length;
       const painFirst = LEAVE_OR_STAY_VALUES[d.gaps[0]].painFirst;
       return {
-        intro: "Avant de penser à partir, demandez à votre manager ce qui vous manque. Une demande vague n'obtient rien. Une demande précise, avec une date, obtient une réponse. Voici comment vous y prendre.",
+        intro: "Avant de regarder ailleurs, demandez à votre manager ce qui vous manque. Une demande vague n'obtient rien. Une demande précise, avec une date, obtient une réponse. Voici comment vous y prendre.",
         steps: [
           { title: "Cette semaine", text: "Demandez un rendez-vous à votre manager pour parler de vos 2 prochaines années." },
           { title: "Au rendez-vous", text: `Arrivez avec ${count > 1 ? "deux demandes précises" : "une demande précise"}, ${joinFr(wanted.map(value => value.ask))}. Évitez le « j'aimerais évoluer », trop vague pour obtenir quoi que ce soit.` },
@@ -640,7 +640,7 @@ function actions(d: LeaveOrStayDiagnosis, deadline: string): LeaveOrStayReport["
       const whereList = d.gaps.slice(0, 2).map(key => LEAVE_OR_STAY_VALUES[key].where.text);
       const where = joinFr(whereList);
       return {
-        intro: `Votre métier n'est pas en cause. Cherchez une entreprise où ${where} ${plural(whereList.length, "vous convient", "vous conviennent")}, et vérifiez-le avant de signer.`,
+        intro: `Votre métier n'est pas en cause. Regardez du côté des entreprises où ${where} ${plural(whereList.length, "vous convient", "vous conviennent")}, et vérifiez-le avant de signer.`,
         steps: [
           { title: "Cette semaine", text: "Mettez votre CV et votre LinkedIn à jour avec vos dernières réussites." },
           { title: "Ce mois-ci", text: "Repérez dix entreprises qui recrutent votre métier, et postulez aux offres qui vous correspondent." },
@@ -652,7 +652,7 @@ function actions(d: LeaveOrStayDiagnosis, deadline: string): LeaveOrStayReport["
     }
     case "step-up":
       return {
-        intro: "Votre profil est prêt pour le poste au-dessus. Visez-le directement, sans attendre une promotion qui ne vient pas.",
+        intro: "Vous semblez prêt pour une évolution de carrière. Regardez les postes au-dessus du vôtre, chez vous comme ailleurs, sans attendre une promotion qui tarde.",
         steps: [
           { title: "Cette semaine", text: "Réécrivez votre CV autour de vos résultats et des responsabilités que vous avez déjà prises." },
           { title: "Ce mois-ci", text: "Postulez aux offres du poste au-dessus du vôtre, même si vous ne cochez pas toutes les cases." },
@@ -663,7 +663,7 @@ function actions(d: LeaveOrStayDiagnosis, deadline: string): LeaveOrStayReport["
       };
     case "wait":
       return {
-        intro: "Le poste au-dessus demande souvent une expérience d'encadrement. Acquérez-la dans votre poste actuel, puis partez avec un profil prêt.",
+        intro: "Le poste au-dessus demande souvent une expérience d'encadrement. Acquérez-la dans votre poste actuel, puis regardez les postes au-dessus, chez vous comme ailleurs.",
         steps: [
           { title: "Cette semaine", text: "Demandez à votre manager d'encadrer un stagiaire, un nouvel arrivant ou un petit projet." },
           { title: "Dans les 6 prochains mois", text: "Prenez en charge une mission transverse qui vous fait travailler avec d'autres équipes." },
@@ -676,17 +676,17 @@ function actions(d: LeaveOrStayDiagnosis, deadline: string): LeaveOrStayReport["
 }
 
 const SALARY_TITLES: Record<Verdict, { title: string; kicker: string; button: string }> = {
-  protect: { title: "Connaissez votre valeur avant de partir", kicker: "Un chiffre précis vous aide à négocier votre départ et votre prochain poste.", button: "Estimer mon salaire" },
+  protect: { title: "Connaissez votre valeur sur le marché", kicker: "Un chiffre précis vous aide à y voir clair pour la suite.", button: "Estimer mon salaire" },
   stay: { title: "Vérifiez que votre salaire suit", kicker: "Un poste qui vous va mérite aussi un salaire à votre valeur.", button: "Estimer mon salaire" },
   "change-job": { title: "Sachez ce que vaut votre expérience", kicker: "Un changement de métier se prépare aussi avec un chiffre.", button: "Estimer mon salaire" },
   negotiate: { title: "La reconnaissance passe aussi par un salaire à votre valeur", kicker: "Au rendez-vous, un chiffre précis pèse plus qu'une impression.", button: "Estimer mon salaire avant le rendez-vous" },
   leave: { title: "Visez le bon salaire dans votre prochaine entreprise", kicker: "En entretien, un chiffre précis pèse plus qu'une impression.", button: "Estimer mon salaire avant mes entretiens" },
   "step-up": { title: "Visez le salaire du poste au-dessus", kicker: "Changer d'entreprise est le meilleur moment pour augmenter votre salaire.", button: "Estimer mon salaire avant mes entretiens" },
-  wait: { title: "Suivez ce que vaut votre profil pendant que vous progressez", kicker: "Chaque nouvelle responsabilité compte au moment de négocier.", button: "Estimer mon salaire" },
+  wait: { title: "Suivez ce que vous valez pendant que vous progressez", kicker: "Chaque nouvelle responsabilité compte au moment de négocier.", button: "Estimer mon salaire" },
 };
 
 function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: string): LeaveOrStayReport["ifNothing"] {
-  const lastResort = "Un seul cas doit vous faire partir sans attendre cette date. Si votre entreprise annonce un plan social ou un rachat, cherchez tout de suite le même poste ailleurs.";
+  const lastResort = "Un seul cas doit vous faire regarder ailleurs sans attendre cette date. Si votre entreprise annonce un plan social ou un rachat, regardez tout de suite les offres pour votre poste.";
   switch (d.verdict) {
     case "negotiate":
       return {
@@ -694,7 +694,7 @@ function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: str
         paragraphs: [
           `On vous conseille de vous donner trois mois, jusqu'au ${deadline}. C'est un délai raisonnable pour qu'un manager vous accorde ${joinFr(asks(d).map(value => value.ask), "ou")}. Au-delà, sans réponse concrète, la porte est sans doute fermée.`,
           a.linkedin
-            ? `Dans ce cas, notre conseil change. Avec vos ${SIMULATED_LINKEDIN_YEARS} ans d'expérience, vous avez le profil pour viser le poste au-dessus, dans une autre entreprise. Les offres de Rebond vous montrent qui recrute dès aujourd'hui.`
+            ? `Dans ce cas, notre conseil change. Avec vos ${SIMULATED_LINKEDIN_YEARS} ans d'expérience, vous semblez prêt pour viser le poste au-dessus, dans une autre entreprise. Les offres de Rebond vous montrent qui recrute dès aujourd'hui.`
             : "Dans ce cas, notre conseil change. Visez le même poste, ou le poste au-dessus, dans une autre entreprise. Les offres de Rebond vous montrent qui recrute dès aujourd'hui.",
           lastResort,
         ],
@@ -722,7 +722,7 @@ function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: str
         title: "Et si ça change ?",
         paragraphs: [
           `Un poste qui vous convient aujourd'hui peut changer avec un nouveau manager, une réorganisation ou un rachat. Refaites ce diagnostic le ${deadline}, ou dès que quelque chose bouge.`,
-          "Si un point fort de votre poste disparaît, notre conseil peut changer. Le diagnostic vous dira alors s'il faut négocier ou partir.",
+          "Si un point fort de votre poste disparaît, notre conseil peut changer. Le diagnostic vous dira alors s'il faut négocier ou regarder ailleurs.",
           "Un seul cas doit vous faire chercher sans attendre. Si votre entreprise annonce un plan social ou un rachat, préparez tout de suite un plan B.",
         ],
       };
@@ -732,7 +732,7 @@ function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: str
         paragraphs: [
           "Changer de métier fait peur. Vous n'avez pas à tout décider maintenant. Le test RIASEC vous donne une première piste en 10 minutes.",
           "Gardez votre poste le temps de préparer la suite. Une formation ou une première mission dans le nouveau métier se prépare mieux avec un salaire qui tombe chaque mois.",
-          "Un seul cas doit vous faire partir plus vite. Si votre entreprise annonce un plan social, renseignez-vous sur les aides à la reconversion auxquelles il vous donne droit.",
+          "Un seul cas doit vous faire avancer plus vite. Si votre entreprise annonce un plan social, renseignez-vous sur les aides à la reconversion auxquelles il vous donne droit.",
         ],
       };
     case "leave":
@@ -740,8 +740,8 @@ function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: str
         title: "Et si vous ne trouvez pas tout de suite ?",
         paragraphs: [
           "Une recherche d'emploi prend souvent plusieurs mois. Restez en poste pendant ce temps. Vous négocierez en position de force.",
-          `Si vous n'avez aucun entretien au ${deadline}, revoyez votre CV et les offres visées. Le blocage vient plus souvent de la façon de présenter votre profil que du profil lui-même.`,
-          "Un seul cas doit vous faire partir sans attendre. Si votre santé commence à en souffrir, parlez-en à votre médecin avant tout.",
+          `Si vous n'avez aucun entretien au ${deadline}, revoyez votre CV et les offres visées. Le blocage vient plus souvent de la façon de présenter votre parcours que du parcours lui-même.`,
+          "Un seul cas doit vous faire changer de rythme. Si votre santé commence à en souffrir, parlez-en à votre médecin avant tout.",
         ],
       };
     case "step-up":

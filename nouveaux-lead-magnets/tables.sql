@@ -1,6 +1,5 @@
 -- Quatre nouveaux lead magnets : tables créées au démarrage par le code (rejouable, aucune table existante modifiée).
 -- Ce fichier reprend le même SQL, pour le compte rendu « à refaire dans la base principale ».
--- Ne pas l'exécuter en production sans l'accord d'Hadrien.
 
 -- Diagnostic de recherche d'emploi (server/services/diagnosticLeadStore.ts)
 CREATE TABLE IF NOT EXISTS diagnostic_lead_results (

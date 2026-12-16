@@ -155,8 +155,8 @@ automatiquement (nettoyage toutes les heures), résultats rattachés gardés, su
 | `offers_lead_results` | 7 jours | `server/services/offersLeadStore.ts` |
 
 Le SQL exact est dans `nouveaux-lead-magnets/tables.sql`. Selon la règle du projet, votre compte rendu
-doit lister ces créations comme **« à refaire dans la base principale »**. **Rien ne part en production
-sans l'accord d'Hadrien.**
+doit lister ces créations comme **« à refaire dans la base principale »**. Hadrien autorise la mise en
+production autonome une fois tout testé (voir la mission).
 
 ---
 
@@ -246,11 +246,16 @@ Règles :
 5. Pour Offres : essaie la recherche d'offres sur la base de développement avec plusieurs postes et
    villes, et donne-moi le nombre d'offres trouvées pour chacun.
 6. N'ajoute rien qui n'est pas demandé (pas de page d'historique, pas de refonte).
-7. Ne publie rien en production et ne touche pas à la base de production : prépare, teste, puis
-   attends mon accord.
+7. Teste tout toi-même, en visiteur et avec un compte, sur ordinateur et sur mobile : parcours complet
+   de chaque outil, déblocage après inscription, rattachement du résultat au compte. Corrige ce qui ne
+   marche pas, sans changer les textes ni le design.
+8. Quand tout est vert, mets en production toi-même, sans attendre mon accord. Les quatre tables se
+   créent toutes seules au démarrage. Ne publie pas si un test échoue ou si la recherche d'Offres ne
+   trouve aucune offre en développement. Juste après la mise en ligne, ouvre chaque outil en production
+   et vérifie qu'il fonctionne. S'il y a un problème, reviens à la version précédente.
 
-À la fin, donne-moi un compte rendu par outil : fichiers ajoutés et modifiés, résultats des tests,
-écarts visuels restants, opérations de base à refaire en production.
+À la fin, donne-moi un compte rendu par outil : fichiers ajoutés et modifiés, corrections faites, résultats
+des tests, nombre d'offres trouvées par poste et par ville pour Offres, vérification en production.
 ```
 
 ---

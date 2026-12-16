@@ -521,7 +521,7 @@ function buildReasoning(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline
 function conclusion(d: LeaveOrStayDiagnosis, deadline: string): Rich {
   switch (d.verdict) {
     case "protect":
-      return [{ b: "Rester sans rien changer vous exposerait davantage." }, ` Aucun poste ne vaut votre santé. Parlez-en à votre médecin cette semaine, puis refaites ce diagnostic le ${deadline}, une fois la pression retombée.`];
+      return [{ b: "Rester sans rien changer vous exposerait davantage." }, ` Aucun poste ne vaut votre santé. Prenez du temps pour vous, puis refaites ce diagnostic le ${deadline}, une fois la pression retombée.`];
     case "stay": {
       const top = nouns(d.topValues.slice(0, 3));
       return [{ b: "Partir maintenant vous ferait perdre ce qui vous convient." }, ` Un autre poste ne vous garantit pas ${joinFr(top)}. Refaites ce diagnostic le ${deadline} pour vérifier que rien n'a bougé.`];
@@ -543,7 +543,7 @@ function conclusion(d: LeaveOrStayDiagnosis, deadline: string): Rich {
 
 function headline(d: LeaveOrStayDiagnosis) {
   switch (d.verdict) {
-    case "protect": return "On vous conseille de prendre soin de vous en premier, et d'en parler à votre médecin. Le reste pourra se décider ensuite.";
+    case "protect": return "On vous conseille de prendre soin de vous, car votre travail a l'air de vous impacter. Le reste pourra se décider ensuite.";
     case "stay": return "On vous conseille de rester dans votre entreprise, car votre poste vous apporte ce qui compte pour vous.";
     case "change-job": return "On vous conseille de regarder vers un autre métier, et de commencer par trouver lequel avec le test RIASEC.";
     case "negotiate": return `On vous conseille de rester dans votre entreprise, et de demander à votre manager ${joinFr(asks(d).map(value => value.ask))}.`;
@@ -561,7 +561,7 @@ function summary(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: strin
   const strengths = nouns(d.strengths);
   switch (d.verdict) {
     case "protect":
-      return "Votre travail pèse sur votre santé ou votre moral. Avant toute question de carrière, c'est votre priorité. Votre médecin peut vous aider à souffler, et le reste se décidera ensuite.";
+      return "Votre travail a l'air de peser sur votre santé ou votre moral. Avant toute question de carrière, c'est votre priorité.";
     case "stay":
       return `Votre poste vous apporte ce qui compte le plus pour vous. Si un malaise persiste, il vient d'ailleurs, ou il passera. Gardez ce que vous avez, et refaites le point le ${deadline}.`;
     case "change-job":
@@ -590,13 +590,13 @@ function actions(d: LeaveOrStayDiagnosis, deadline: string): LeaveOrStayReport["
   switch (d.verdict) {
     case "protect":
       return {
-        intro: "Votre santé passe avant votre carrière. Trois gestes suffisent pour reprendre la main dès cette semaine.",
+        intro: "Votre santé passe avant votre carrière. Quelques gestes simples peuvent vous aider à souffler.",
         steps: [
-          { title: "Cette semaine", text: "Prenez rendez-vous avec votre médecin traitant et dites-lui ce que vous vivez au travail." },
-          { title: "Dans la foulée", text: "Demandez une visite à la médecine du travail. Elle est confidentielle, et votre employeur n'en connaît pas le contenu." },
+          { title: "Cette semaine", text: "Gardez du temps pour vous en dehors du travail, et parlez de ce que vous vivez à quelqu'un de confiance." },
+          { title: "Si ça ne passe pas", text: "Un professionnel de santé peut vous aider. La médecine du travail est confidentielle, et votre employeur n'en connaît pas le contenu." },
           { title: inThreeMonths, text: "Refaites ce diagnostic, une fois la pression retombée, pour décider de la suite." },
         ],
-        sayLabel: "Ce que vous pouvez dire à votre médecin.",
+        sayLabel: "Ce que vous pouvez dire à un proche.",
         say: "« Mon travail me pèse au point de m'empêcher de dormir et de profiter du reste. J'ai besoin de souffler avant de décider quoi que ce soit. »",
       };
     case "stay":
@@ -713,7 +713,7 @@ function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: str
         title: "Et ensuite ?",
         paragraphs: [
           "Une fois la pression retombée, refaites ce diagnostic. Vos réponses seront plus justes, et le verdict aussi.",
-          "Si votre médecin vous arrête, ce temps vous appartient. Ne cherchez pas un nouveau poste dans l'urgence, au risque de retrouver la même situation.",
+          "Si vous avez besoin d'une pause, ce temps vous appartient. Ne cherchez pas un nouveau poste dans l'urgence, au risque de retrouver la même situation.",
           "Si votre santé tient mais que rien ne change au travail, préparez votre départ sans précipitation. Un départ préparé vous laisse choisir votre prochain poste.",
         ],
       };
@@ -741,7 +741,7 @@ function ifNothing(d: LeaveOrStayDiagnosis, a: LeaveOrStayAnswers, deadline: str
         paragraphs: [
           "Une recherche d'emploi prend souvent plusieurs mois. Restez en poste pendant ce temps. Vous négocierez en position de force.",
           `Si vous n'avez aucun entretien au ${deadline}, revoyez votre CV et les offres visées. Le blocage vient plus souvent de la façon de présenter votre parcours que du parcours lui-même.`,
-          "Un seul cas doit vous faire changer de rythme. Si votre santé commence à en souffrir, parlez-en à votre médecin avant tout.",
+          "Un seul cas doit vous faire changer de rythme. Si votre santé commence à en souffrir, prenez soin de vous avant tout.",
         ],
       };
     case "step-up":
